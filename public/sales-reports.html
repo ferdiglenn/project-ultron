@@ -1,0 +1,775 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Sales Reports</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      font-family: Arial, sans-serif;
+      color: #222;
+      background: #f5f6f8;
+    }
+
+    body { margin: 0; padding: 24px; }
+    main { max-width: 1200px; margin: auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    h1 { font-size: 27px; margin: 0 0 6px; }
+    h2 { font-size: 18px; margin: 0 0 16px; }
+    p { margin: 0; }
+
+    .muted { color: #6b7280; font-size: 13px; }
+
+    a { color: #333; }
+
+    .notice {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #78716c;
+      padding: 13px 15px;
+      border-radius: 7px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: #57534e;
+    }
+
+    .panel {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 11px;
+      padding: 20px;
+      margin-bottom: 18px;
+      min-width: 0;
+    }
+
+    .filters {
+      display: flex;
+      align-items: end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .field { min-width: 150px; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+
+    select, input {
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      background: white;
+      font: inherit;
+      width: 100%;
+    }
+
+    button {
+      padding: 11px 16px;
+      border: none;
+      border-radius: 7px;
+      background: #292524;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: .5; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .summary-card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 18px;
+      min-width: 0;
+    }
+
+    .summary-label {
+      color: #6b7280;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .summary-value {
+      font-size: 25px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .summary-note {
+      color: #6b7280;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .chart-area {
+      width: 100%;
+      min-height: 230px;
+      overflow: hidden;
+    }
+
+    .chart-area svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .chart-empty {
+      color: #6b7280;
+      text-align: center;
+      padding: 75px 10px;
+      font-size: 13px;
+    }
+
+    .bar-list { display: grid; gap: 17px; }
+
+    .bar-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      margin-bottom: 7px;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: #f0f1f3;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: #57534e;
+      border-radius: 20px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 440px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid #eee;
+    }
+
+    th {
+      color: #6b7280;
+      font-weight: 600;
+      background: #fafafa;
+    }
+
+    td:last-child, th:last-child { text-align: right; }
+
+    .two-column {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 13px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+
+    .status-row:last-child { border-bottom: none; }
+
+    .message {
+      display: none;
+      padding: 13px;
+      border-radius: 7px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .message.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .message.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .loading {
+      color: #6b7280;
+      padding: 20px 0;
+      font-size: 13px;
+    }
+
+    .empty {
+      color: #6b7280;
+      padding: 15px 0;
+      font-size: 13px;
+    }
+
+    .navigation {
+      display: flex;
+      gap: 13px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    @media (max-width: 800px) {
+      .summary-grid { grid-template-columns: repeat(2, 1fr); }
+      .chart-grid { grid-template-columns: 1fr; }
+      .two-column { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 500px) {
+      body { padding: 13px; }
+      .panel { padding: 15px; }
+      .summary-card { padding: 14px; }
+      .summary-value { font-size: 21px; }
+      h1 { font-size: 23px; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+
+  <header>
+    <div>
+      <h1>Sales Reports</h1>
+      <p class="muted">Sales performance and order activity.</p>
+    </div>
+
+    <nav class="navigation">
+      <a href="orders.html">Orders</a>
+      <a href="payments.html">Payments</a>
+      <a href="inventory.html">Inventory</a>
+      <a href="/">Sign out / Home</a>
+    </nav>
+  </header>
+
+  <div class="notice">
+    Prototype demonstration: figures are based on sample transactions
+    and demonstration records, not verified Merchant business data.
+  </div>
+
+  <div id="message" class="message" role="status"></div>
+
+  <section class="panel">
+    <h2>Report Filters</h2>
+
+    <div class="filters">
+      <div class="field">
+        <label for="period">Reporting Period</label>
+        <select id="period">
+          <option value="day">Daily</option>
+          <option value="week">Weekly</option>
+          <option value="month">Monthly</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="reportDate">Select Date</label>
+        <input type="date" id="reportDate">
+      </div>
+
+      <button id="applyButton" type="button">
+        Generate Report
+      </button>
+    </div>
+
+    <p class="muted" id="dateRange" style="margin-top:13px">
+      Select a reporting period.
+    </p>
+  </section>
+
+  <div class="summary-grid">
+    <section class="summary-card">
+      <div class="summary-label">Gross Sales</div>
+      <div class="summary-value" id="grossSales">₱0.00</div>
+      <div class="summary-note">Served orders only</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Payments Collected</div>
+      <div class="summary-value" id="paymentsCollected">₱0.00</div>
+      <div class="summary-note">Completed payments only</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Orders Served</div>
+      <div class="summary-value" id="servedOrders">0</div>
+      <div class="summary-note">Successfully served</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Cancelled Orders</div>
+      <div class="summary-value" id="cancelledOrders">0</div>
+      <div class="summary-note">Cancelled transactions</div>
+    </section>
+  </div>
+
+  <div class="chart-grid">
+    <section class="panel">
+      <h2>Sales Trend</h2>
+      <p class="muted" style="margin-bottom:14px">
+        Gross sales from served orders.
+      </p>
+      <div class="chart-area" id="salesChart">
+        <div class="loading">Loading chart...</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Product Performance</h2>
+      <p class="muted" style="margin-bottom:18px">
+        Quantity sold per menu item.
+      </p>
+      <div id="productChart" class="bar-list">
+        <div class="loading">Loading products...</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="two-column">
+    <section class="panel">
+      <h2>Best-Performing Products</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Quantity Sold</th>
+              <th>Revenue</th>
+            </tr>
+          </thead>
+          <tbody id="bestTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Least-Performing Products</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Quantity Sold</th>
+              <th>Revenue</th>
+            </tr>
+          </thead>
+          <tbody id="leastTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Daily Sales Breakdown</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Orders Served</th>
+            <th>Cancelled Orders</th>
+            <th>Gross Sales</th>
+          </tr>
+        </thead>
+        <tbody id="dailyTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Order Summary</h2>
+    <div class="two-column">
+      <div>
+        <div class="status-row">
+          <span>Total Orders</span>
+          <strong id="totalOrders">0</strong>
+        </div>
+        <div class="status-row">
+          <span>Served Orders</span>
+          <strong id="servedSummary">0</strong>
+        </div>
+      </div>
+      <div>
+        <div class="status-row">
+          <span>Cancelled Orders</span>
+          <strong id="cancelledSummary">0</strong>
+        </div>
+        <div class="status-row">
+          <span>Unfinished Orders</span>
+          <strong id="unfinishedOrders">0</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="muted" style="text-align:center;margin:25px 0">
+    Project Ultron · Merchant Sales and Inventory Management System
+  </p>
+
+</main>
+
+<script>
+  const API = "/api";
+
+  const peso = value => "₱" + Number(value || 0).toLocaleString("en-PH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  function showMessage(message, type = "error") {
+    const box = document.getElementById("message");
+    box.textContent = message;
+    box.className = "message " + type;
+  }
+
+  function clearMessage() {
+    const box = document.getElementById("message");
+    box.textContent = "";
+    box.className = "message";
+  }
+
+  async function api(url) {
+    const response = await fetch(API + url, {
+      credentials: "same-origin"
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401) {
+      window.location.href = "/";
+      throw new Error("Please sign in again.");
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to load report.");
+    }
+
+    return data;
+  }
+
+  function formatDate(value) {
+    const date = new Date(value + "T00:00:00");
+    return date.toLocaleDateString("en-PH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric"
+    });
+  }
+
+  function dateString(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function renderTableRows(items, emptyMessage) {
+    if (!items.length) {
+      return `<tr><td colspan="3">${emptyMessage}</td></tr>`;
+    }
+
+    return items.map(item => `
+      <tr>
+        <td>${escapeHTML(item.product_name)}</td>
+        <td>${Number(item.quantity_sold)}</td>
+        <td>${peso(item.product_revenue)}</td>
+      </tr>
+    `).join("");
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  function renderSummary(data) {
+    const s = data.summary;
+
+    document.getElementById("grossSales").textContent =
+      peso(s.gross_sales);
+
+    document.getElementById("paymentsCollected").textContent =
+      peso(s.payments_collected);
+
+    document.getElementById("servedOrders").textContent =
+      Number(s.served_orders);
+
+    document.getElementById("cancelledOrders").textContent =
+      Number(s.cancelled_orders);
+
+    document.getElementById("totalOrders").textContent =
+      Number(s.total_orders);
+
+    document.getElementById("servedSummary").textContent =
+      Number(s.served_orders);
+
+    document.getElementById("cancelledSummary").textContent =
+      Number(s.cancelled_orders);
+
+    document.getElementById("unfinishedOrders").textContent =
+      Number(s.unfinished_orders);
+  }
+
+  function renderTables(data) {
+    document.getElementById("bestTable").innerHTML =
+      renderTableRows(data.bestPerforming, "No sales recorded.");
+
+    document.getElementById("leastTable").innerHTML =
+      renderTableRows(data.leastPerforming, "No products found.");
+
+    const rows = data.dailyBreakdown || [];
+
+    document.getElementById("dailyTable").innerHTML = rows.length
+      ? rows.map(item => `
+          <tr>
+            <td>${formatDate(String(item.sales_date).slice(0, 10))}</td>
+            <td>${Number(item.served_orders)}</td>
+            <td>${Number(item.cancelled_orders)}</td>
+            <td>${peso(item.gross_sales)}</td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="4">No orders recorded for this period.</td></tr>`;
+  }
+
+  function renderProductChart(products) {
+    const container = document.getElementById("productChart");
+
+    const sorted = [...products]
+      .sort((a, b) => Number(b.quantity_sold) - Number(a.quantity_sold));
+
+    if (!sorted.length || sorted.every(p => Number(p.quantity_sold) === 0)) {
+      container.innerHTML =
+        '<div class="chart-empty">No product sales recorded.</div>';
+      return;
+    }
+
+    const max = Math.max(...sorted.map(p => Number(p.quantity_sold)));
+
+    container.innerHTML = sorted.map(item => {
+      const quantity = Number(item.quantity_sold);
+      const width = max ? quantity / max * 100 : 0;
+
+      return `
+        <div>
+          <div class="bar-heading">
+            <span>${escapeHTML(item.product_name)}</span>
+            <strong>${quantity} sold</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${width}%"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderSalesChart(data) {
+    const container = document.getElementById("salesChart");
+    const start = new Date(data.startDate + "T00:00:00");
+    const end = new Date(data.endDate + "T00:00:00");
+
+    const days = [];
+    const cursor = new Date(start);
+
+    while (cursor < end && days.length < 32) {
+      const key = dateString(cursor);
+      const match = data.dailyBreakdown.find(item =>
+        String(item.sales_date).slice(0, 10) === key
+      );
+
+      days.push({
+        date: key,
+        value: match ? Number(match.gross_sales) : 0
+      });
+
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    if (!days.length) {
+      container.innerHTML =
+        '<div class="chart-empty">No sales data available.</div>';
+      return;
+    }
+
+    const width = 640;
+    const height = 230;
+    const left = 55;
+    const right = 18;
+    const top = 18;
+    const bottom = 42;
+    const chartWidth = width - left - right;
+    const chartHeight = height - top - bottom;
+    const maxValue = Math.max(1, ...days.map(d => d.value));
+    const step = days.length > 1
+      ? chartWidth / (days.length - 1)
+      : chartWidth / 2;
+
+    const points = days.map((d, i) => {
+      const x = days.length === 1
+        ? left + chartWidth / 2
+        : left + i * step;
+      const y = top + chartHeight - (d.value / maxValue) * chartHeight;
+      return { x, y, value: d.value, date: d.date };
+    });
+
+    const line = points.map((p, i) =>
+      `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`
+    ).join(" ");
+
+    const labels = points.filter((p, i) =>
+      i === 0 || i === points.length - 1 ||
+      (points.length > 7 && i % Math.ceil(points.length / 6) === 0)
+    );
+
+    const grid = [0, 0.5, 1].map(fraction => {
+      const y = top + chartHeight * fraction;
+      const value = maxValue * (1 - fraction);
+
+      return `
+        <line x1="${left}" y1="${y}" x2="${width-right}" y2="${y}"
+          stroke="#e5e7eb" stroke-width="1"/>
+        <text x="${left-8}" y="${y+4}" text-anchor="end"
+          font-size="10" fill="#6b7280">${Math.round(value)}</text>
+      `;
+    }).join("");
+
+    const dots = points.map(p => `
+      <circle cx="${p.x}" cy="${p.y}" r="4" fill="#57534e">
+        <title>${p.date}: ${peso(p.value)}</title>
+      </circle>
+    `).join("");
+
+    const dateLabels = labels.map(p => `
+      <text x="${p.x}" y="${height-12}" text-anchor="middle"
+        font-size="10" fill="#6b7280">${p.date.slice(5)}</text>
+    `).join("");
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" role="img"
+        aria-label="Daily gross sales line chart">
+        ${grid}
+        <path d="${line}" fill="none" stroke="#57534e"
+          stroke-width="3" stroke-linecap="round"
+          stroke-linejoin="round"/>
+        ${dots}
+        ${dateLabels}
+      </svg>
+    `;
+  }
+
+  async function loadReport() {
+    const button = document.getElementById("applyButton");
+    const period = document.getElementById("period").value;
+    const date = document.getElementById("reportDate").value;
+
+    if (!date) {
+      showMessage("Please select a reporting date.");
+      return;
+    }
+
+    clearMessage();
+    button.disabled = true;
+    button.textContent = "Loading...";
+
+    try {
+      const data = await api(
+        `/reports/sales?period=${encodeURIComponent(period)}&date=${encodeURIComponent(date)}`
+      );
+
+      renderSummary(data);
+      renderTables(data);
+      renderProductChart(data.products || []);
+      renderSalesChart(data);
+
+      document.getElementById("dateRange").textContent =
+        `Reporting range: ${formatDate(data.startDate)} – ${
+          formatDate(
+            new Date(data.endDate + "T00:00:00").setDate(
+              new Date(data.endDate + "T00:00:00").getDate() - 1
+            ) ? dateString(new Date(
+              new Date(data.endDate + "T00:00:00").setDate(
+                new Date(data.endDate + "T00:00:00").getDate() - 1
+              )
+            )) : data.startDate
+          )
+        }`;
+
+    } catch (error) {
+      showMessage(error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Generate Report";
+    }
+  }
+
+  async function initialize() {
+    document.getElementById("reportDate").value =
+      dateString(new Date());
+
+    try {
+      await api("/auth/me");
+      await loadReport();
+    } catch (error) {
+      showMessage(error.message);
+    }
+  }
+
+  document.getElementById("applyButton")
+    .addEventListener("click", loadReport);
+
+  document.getElementById("period")
+    .addEventListener("change", loadReport);
+
+  initialize();
+</script>
+
+</body>
+</html>
