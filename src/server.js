@@ -4,16 +4,23 @@ require("dotenv").config();
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
+
 const { query, closeDatabase } = require("./db");
+const authRoutes = require("./authRoutes");
 
 const app = express();
 
-// Basic application settings
+// Application settings
 app.disable("x-powered-by");
-app.use(helmet());
-app.use(express.json({ limit: "1mb" }));
+app.set("trust proxy", 1);
 
-// Allow requests from our configured frontend
+app.use(helmet());
+
+app.use(express.json({
+  limit: "1mb"
+}));
+
+// Frontend connection
 app.use(
   cors({
     origin: process.env.APP_ORIGIN || "http://localhost:3000",
@@ -21,7 +28,7 @@ app.use(
   })
 );
 
-// API test route
+// Main API route
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -38,7 +45,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Supabase database connection test
+// Database health check
 app.get("/api/health/database", async (req, res) => {
   try {
     await query("SELECT 1");
@@ -58,6 +65,9 @@ app.get("/api/health/database", async (req, res) => {
   }
 });
 
+// Authentication routes
+app.use("/api/auth", authRoutes);
+
 // Handle unknown routes
 app.use((req, res) => {
   res.status(404).json({
@@ -68,7 +78,7 @@ app.use((req, res) => {
 
 // General error handler
 app.use((err, req, res, next) => {
-  console.error(err);
+  console.error("Application error:", err.message);
 
   res.status(500).json({
     success: false,
