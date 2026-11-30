@@ -1,0 +1,419 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Menu Management</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    main {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h1 { margin-bottom: 6px; }
+
+    .subtitle {
+      color: #666;
+      margin-top: 0;
+    }
+
+    section {
+      background: white;
+      padding: 20px;
+      margin-top: 20px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      padding: 11px;
+      font: inherit;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
+    textarea { resize: vertical; }
+
+    button {
+      margin-top: 12px;
+      background: #222;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover { background: #444; }
+
+    .item {
+      padding: 15px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .item:last-child { border-bottom: none; }
+
+    .item strong { display: block; }
+
+    .muted {
+      color: #777;
+      font-size: 14px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .actions button {
+      width: auto;
+      min-width: 100px;
+    }
+
+    .secondary {
+      background: #666;
+    }
+
+    #message {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 14px; }
+      section { padding: 15px; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <h1>Menu Management</h1>
+  <p class="subtitle">Manage Merchant's menu items and categories.</p>
+
+  <section>
+    <h2>Categories</h2>
+
+    <form id="categoryForm">
+      <label for="categoryName">New category</label>
+      <input id="categoryName" required minlength="2" maxlength="100">
+      <button type="submit">Add Category</button>
+    </form>
+
+    <div id="categories"></div>
+  </section>
+
+  <section>
+    <h2>Add Menu Item</h2>
+
+    <form id="itemForm">
+      <label for="itemName">Item name</label>
+      <input id="itemName" required minlength="2" maxlength="150">
+
+      <label for="itemCategory">Category</label>
+      <select id="itemCategory">
+        <option value="">No category</option>
+      </select>
+
+      <label for="itemDescription">Description</label>
+      <textarea id="itemDescription" maxlength="1000" rows="3"></textarea>
+
+      <label for="itemPrice">Price (₱)</label>
+      <input id="itemPrice" type="number" min="0" max="9999999999.99" step="0.01" required>
+
+      <button type="submit">Add Menu Item</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Menu Items</h2>
+    <div id="items">Loading menu items...</div>
+  </section>
+
+  <p id="message" role="status"></p>
+</main>
+
+<script>
+  const message = document.getElementById("message");
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  }
+
+  function showMessage(text) {
+    message.textContent = text;
+  }
+
+  async function checkUser() {
+    const data = await api("/api/auth/me");
+
+    if (data.user.role !== "owner") {
+      document.body.innerHTML =
+        "<main><h1>Access denied</h1><p>Only the owner can manage menu items and categories.</p></main>";
+      return false;
+    }
+
+    return true;
+  }
+
+  async function loadCategories() {
+    const data = await api("/api/menu/categories");
+
+    const container = document.getElementById("categories");
+    const select = document.getElementById("itemCategory");
+
+    container.replaceChildren();
+
+    select.innerHTML = '<option value="">No category</option>';
+
+    data.categories.forEach(category => {
+      const option = document.createElement("option");
+      option.value = category.id;
+      option.textContent = category.name;
+      select.appendChild(option);
+
+      const div = document.createElement("div");
+      div.className = "item";
+
+      const name = document.createElement("strong");
+      name.textContent = category.name;
+
+      const edit = document.createElement("button");
+      edit.textContent = "Rename";
+      edit.className = "secondary";
+      edit.onclick = async () => {
+        const newName = prompt("Enter the new category name:", category.name);
+        if (!newName) return;
+
+        try {
+          await api(`/api/menu/categories/${category.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ name: newName })
+          });
+
+          await loadCategories();
+          showMessage("Category updated.");
+        } catch (error) {
+          showMessage(error.message);
+        }
+      };
+
+      const remove = document.createElement("button");
+      remove.textContent = "Delete";
+      remove.className = "secondary";
+      remove.onclick = async () => {
+        if (!confirm(`Delete category "${category.name}"?`)) return;
+
+        try {
+          await api(`/api/menu/categories/${category.id}`, {
+            method: "DELETE"
+          });
+
+          await loadCategories();
+          showMessage("Category deleted.");
+        } catch (error) {
+          showMessage(error.message);
+        }
+      };
+
+      div.append(name, edit, remove);
+      container.appendChild(div);
+    });
+  }
+
+  async function loadItems() {
+    const data = await api("/api/menu/items");
+    const container = document.getElementById("items");
+
+    container.replaceChildren();
+
+    if (!data.items.length) {
+      container.textContent = "No menu items have been added yet.";
+      return;
+    }
+
+    data.items.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "item";
+
+      const name = document.createElement("strong");
+      name.textContent = item.name;
+
+      const details = document.createElement("p");
+      details.className = "muted";
+      details.textContent =
+        `${item.category_name || "Uncategorized"} · ₱${Number(item.price).toFixed(2)} · ${item.is_available ? "Available" : "Unavailable"}`;
+
+      const description = document.createElement("p");
+      description.textContent = item.description || "No description";
+
+      const edit = document.createElement("button");
+      edit.textContent = "Edit";
+      edit.onclick = async () => {
+        const newName = prompt("Item name:", item.name);
+        if (newName === null) return;
+
+        const newPrice = prompt("Price:", item.price);
+        if (newPrice === null) return;
+
+        const newDescription = prompt("Description:", item.description || "");
+        if (newDescription === null) return;
+
+        const newCategory = prompt(
+          "Category ID (leave blank for none):",
+          item.category_id || ""
+        );
+        if (newCategory === null) return;
+
+        const categoryId = newCategory.trim() === ""
+          ? null
+          : Number(newCategory);
+
+        if (categoryId !== null && (!Number.isSafeInteger(categoryId) || categoryId <= 0)) {
+          showMessage("Invalid category ID.");
+          return;
+        }
+
+        try {
+          await api(`/api/menu/items/${item.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              name: newName,
+              price: newPrice,
+              description: newDescription,
+              categoryId
+            })
+          });
+
+          await loadItems();
+          showMessage("Menu item updated.");
+        } catch (error) {
+          showMessage(error.message);
+        }
+      };
+
+      const availability = document.createElement("button");
+      availability.className = "secondary";
+      availability.textContent = item.is_available
+        ? "Mark Unavailable"
+        : "Mark Available";
+
+      availability.onclick = async () => {
+        try {
+          await api(`/api/menu/items/${item.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              isAvailable: !item.is_available
+            })
+          });
+
+          await loadItems();
+          showMessage("Availability updated.");
+        } catch (error) {
+          showMessage(error.message);
+        }
+      };
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.append(edit, availability);
+
+      div.append(name, details, description, actions);
+      container.appendChild(div);
+    });
+  }
+
+  document.getElementById("categoryForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    try {
+      await api("/api/menu/categories", {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("categoryName").value
+        })
+      });
+
+      event.target.reset();
+      await loadCategories();
+      showMessage("Category added.");
+    } catch (error) {
+      showMessage(error.message);
+    }
+  });
+
+  document.getElementById("itemForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const categoryValue = document.getElementById("itemCategory").value;
+
+    try {
+      await api("/api/menu/items", {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("itemName").value,
+          categoryId: categoryValue ? Number(categoryValue) : null,
+          description: document.getElementById("itemDescription").value,
+          price: document.getElementById("itemPrice").value
+        })
+      });
+
+      event.target.reset();
+      await loadItems();
+      showMessage("Menu item added.");
+    } catch (error) {
+      showMessage(error.message);
+    }
+  });
+
+  async function initialize() {
+    try {
+      const allowed = await checkUser();
+      if (!allowed) return;
+
+      await loadCategories();
+      await loadItems();
+    } catch (error) {
+      document.body.innerHTML =
+        "<main><h1>Unable to load Menu Management</h1><p>Please sign in again.</p></main>";
+    }
+  }
+
+  initialize();
+</script>
+</body>
+</html>
