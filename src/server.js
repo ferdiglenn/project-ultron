@@ -17,6 +17,7 @@ const menuItemRoutes = require("./menuItemRoutes");
 const ingredientRoutes = require("./ingredientRoutes");
 const recipeRoutes = require("./recipeRoutes");
 const inventoryRoutes = require("./inventoryRoutes");
+const orderRoutes = require("./orderRoutes");
 
 const app = express();
 
@@ -112,6 +113,9 @@ app.use("/api/recipes", recipeRoutes);
 
 // Inventory management
 app.use("/api/inventory", inventoryRoutes);
+
+// Order management
+app.use("/api/orders", orderRoutes);
 
 // 404 handler
 app.use((req, res) => {
