@@ -19,6 +19,7 @@ const recipeRoutes = require("./recipeRoutes");
 const inventoryRoutes = require("./inventoryRoutes");
 const orderRoutes = require("./orderRoutes");
 const paymentRoutes = require("./paymentRoutes");
+const reportRoutes = require("./reportRoutes");
 
 const app = express();
 
@@ -120,6 +121,9 @@ app.use("/api/orders", orderRoutes);
 
 // Payment management
 app.use("/api/payments", paymentRoutes);
+
+// Sales Reports
+app.use("/api/reports", reportRoutes);
 
 // 404 HANDLER
 app.use((req, res) => {
