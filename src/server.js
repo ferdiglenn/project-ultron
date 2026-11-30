@@ -10,6 +10,7 @@ const { query, closeDatabase } = require("./db");
 const authRoutes = require("./authRoutes");
 const setupRoutes = require("./setupRoutes");
 const employeeRoutes = require("./employeeRoutes");
+const menuRoutes = require("./menuRoutes");
 
 const app = express();
 
@@ -84,6 +85,7 @@ app.use("/api/setup", setupRoutes);
 
 // Employee management routes
 app.use("/api/employees", employeeRoutes);
+app.use("/api/menu", menuRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
