@@ -7,6 +7,8 @@ const cors = require("cors");
 const path = require("path");
 
 const { query, closeDatabase } = require("./db");
+
+// Route imports
 const authRoutes = require("./authRoutes");
 const setupRoutes = require("./setupRoutes");
 const employeeRoutes = require("./employeeRoutes");
@@ -14,12 +16,14 @@ const menuRoutes = require("./menuRoutes");
 const menuItemRoutes = require("./menuItemRoutes");
 const ingredientRoutes = require("./ingredientRoutes");
 const recipeRoutes = require("./recipeRoutes");
+const inventoryRoutes = require("./inventoryRoutes");
 
 const app = express();
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
+// Security middleware
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -35,6 +39,7 @@ app.use(
   })
 );
 
+// Request middleware
 app.use(express.json({ limit: "1mb" }));
 
 app.use(
@@ -44,8 +49,10 @@ app.use(
   })
 );
 
+// Serve frontend files
 app.use(express.static(path.join(__dirname, "../public")));
 
+// Root endpoint
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -53,6 +60,7 @@ app.get("/", (req, res) => {
   });
 });
 
+// Application health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -61,6 +69,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// Database health check
 app.get("/api/health/database", async (req, res) => {
   try {
     await query("SELECT 1");
@@ -80,19 +89,31 @@ app.get("/api/health/database", async (req, res) => {
   }
 });
 
-// Authentication routes
+// API ROUTES
+
+// Authentication
 app.use("/api/auth", authRoutes);
 
-// Initial setup routes
+// Initial setup
 app.use("/api/setup", setupRoutes);
 
-// Employee management routes
+// Employee management
 app.use("/api/employees", employeeRoutes);
+
+// Menu management
 app.use("/api/menu", menuRoutes);
 app.use("/api/menu", menuItemRoutes);
+
+// Ingredient management
 app.use("/api/ingredients", ingredientRoutes);
+
+// Recipe management
 app.use("/api/recipes", recipeRoutes);
 
+// Inventory management
+app.use("/api/inventory", inventoryRoutes);
+
+// 404 handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -100,6 +121,7 @@ app.use((req, res) => {
   });
 });
 
+// Global error handler
 app.use((err, req, res, next) => {
   console.error("Application error:", err.message);
 
@@ -109,18 +131,21 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Start server
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
   console.log(`Project Ultron running on port ${PORT}`);
 });
 
+// Graceful shutdown
 async function shutdown(signal) {
   console.log(`${signal} received. Shutting down...`);
 
   server.close(async () => {
     try {
       await closeDatabase();
+
       console.log("Database connection closed.");
       process.exit(0);
     } catch (error) {
