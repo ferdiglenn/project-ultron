@@ -19,7 +19,9 @@ const paymentSchema = z.object({
     z.number().finite(),
     z.string().trim()
   ]).transform(String).refine(
-    value => /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0,
+    value =>
+      /^\d+(\.\d{1,2})?$/.test(value) &&
+      Number(value) > 0,
     "Payment amount must be positive and have no more than two decimal places."
   ),
 
@@ -46,30 +48,36 @@ async function audit(client, userId, action, description) {
   );
 }
 
+// RECALCULATE ORDER PAYMENT STATUS
 async function updateOrderPaymentStatus(client, orderId) {
-  const result = await client.query(
-    `SELECT
-       o.total_amount,
-       COALESCE(
-         SUM(p.amount) FILTER (
-           WHERE p.payment_status = 'completed'
-         ),
-         0
-       ) AS amount_paid
-     FROM orders o
-     LEFT JOIN payments p ON p.order_id = o.id
-     WHERE o.id = $1
-     GROUP BY o.id
-     FOR UPDATE OF o`,
+  // Lock the order separately before calculating payments.
+  const orderResult = await client.query(
+    `SELECT id, total_amount
+     FROM orders
+     WHERE id = $1
+     FOR UPDATE`,
     [orderId]
   );
 
-  if (!result.rowCount) {
+  if (!orderResult.rowCount) {
     throw new Error("Order not found while updating payment status.");
   }
 
-  const totalCentavos = toCentavos(result.rows[0].total_amount);
-  const paidCentavos = toCentavos(result.rows[0].amount_paid);
+  const paidResult = await client.query(
+    `SELECT COALESCE(SUM(amount), 0) AS amount_paid
+     FROM payments
+     WHERE order_id = $1
+       AND payment_status = 'completed'`,
+    [orderId]
+  );
+
+  const totalCentavos = toCentavos(
+    orderResult.rows[0].total_amount
+  );
+
+  const paidCentavos = toCentavos(
+    paidResult.rows[0].amount_paid
+  );
 
   let paymentStatus = "unpaid";
 
@@ -93,7 +101,7 @@ async function updateOrderPaymentStatus(client, orderId) {
 
   return {
     ...updated.rows[0],
-    amount_paid: result.rows[0].amount_paid,
+    amount_paid: paidResult.rows[0].amount_paid,
     outstanding_balance: (
       (totalCentavos - paidCentavos) / 100
     ).toFixed(2)
@@ -220,9 +228,10 @@ router.post("/", async (req, res, next) => {
   const data = validation.data;
   const amountCentavos = toCentavos(data.amount);
 
-  const client = await pool.connect();
+  let client;
 
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
 
     // Check whether this request was already processed.
@@ -371,7 +380,9 @@ router.post("/", async (req, res, next) => {
       orderPayment: paymentSummary
     });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
 
     if (error.code === "23505") {
       return res.status(409).json({
@@ -382,16 +393,23 @@ router.post("/", async (req, res, next) => {
 
     next(error);
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
-// VOID A PAYMENT
+// VOID A PAYMENT — OWNER ONLY
 router.post("/:id/void", async (req, res, next) => {
   if (!/^[1-9]\d*$/.test(req.params.id)) {
     return res.status(400).json({
       success: false,
       message: "Invalid payment ID."
+    });
+  }
+
+  if (req.user.role !== "owner") {
+    return res.status(403).json({
+      success: false,
+      message: "Only the owner can void payment records."
     });
   }
 
@@ -404,9 +422,10 @@ router.post("/:id/void", async (req, res, next) => {
     });
   }
 
-  const client = await pool.connect();
+  let client;
 
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
 
     const paymentResult = await client.query(
@@ -483,10 +502,13 @@ router.post("/:id/void", async (req, res, next) => {
       orderPayment: paymentSummary
     });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
+
     next(error);
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
