@@ -331,7 +331,7 @@ function renderRecipes(recipes) {
 
     card.append(heading, details);
 
-    if (!editor.hidden) {
+    if (isOwner) {
       const actions = document.createElement("div");
       actions.className = "actions";
 
