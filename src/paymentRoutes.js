@@ -50,7 +50,6 @@ async function audit(client, userId, action, description) {
 
 // RECALCULATE ORDER PAYMENT STATUS
 async function updateOrderPaymentStatus(client, orderId) {
-  // Lock the order separately before calculating payments.
   const orderResult = await client.query(
     `SELECT id, total_amount
      FROM orders
@@ -91,12 +90,16 @@ async function updateOrderPaymentStatus(client, orderId) {
     `UPDATE orders
      SET payment_status = $1,
          paid_at = CASE
-           WHEN $1 = 'paid' THEN COALESCE(paid_at, NOW())
+           WHEN $3 = TRUE THEN COALESCE(paid_at, NOW())
            ELSE NULL
          END
      WHERE id = $2
      RETURNING payment_status, paid_at, total_amount`,
-    [paymentStatus, orderId]
+    [
+      paymentStatus,
+      orderId,
+      paymentStatus === "paid"
+    ]
   );
 
   return {
@@ -234,7 +237,7 @@ router.post("/", async (req, res, next) => {
     client = await pool.connect();
     await client.query("BEGIN");
 
-    // Check whether this request was already processed.
+    // CHECK WHETHER THIS REQUEST WAS ALREADY PROCESSED
     const previous = await client.query(
       `SELECT *
        FROM payments
@@ -267,7 +270,7 @@ router.post("/", async (req, res, next) => {
       });
     }
 
-    // Lock the order to prevent simultaneous overpayments.
+    // LOCK THE ORDER TO PREVENT SIMULTANEOUS OVERPAYMENTS
     const orderResult = await client.query(
       `SELECT
          id,
@@ -456,7 +459,7 @@ router.post("/:id/void", async (req, res, next) => {
       });
     }
 
-    // Lock the associated order.
+    // LOCK THE ASSOCIATED ORDER
     const orderResult = await client.query(
       `SELECT id, order_number
        FROM orders
