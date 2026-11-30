@@ -1,0 +1,695 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Payment Management</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f5f6f8;
+      color: #222;
+      font-family: Arial, sans-serif;
+    }
+
+    main { max-width: 1050px; margin: auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    h1 { margin: 0; font-size: 26px; }
+    h2 { font-size: 19px; margin-top: 0; }
+    .muted { color: #6b7280; font-size: 13px; }
+
+    .panel {
+      background: white;
+      padding: 22px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font: inherit;
+      background: white;
+    }
+
+    button {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 6px;
+      background: #222;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    button.danger { background: #b42318; }
+
+    .field { margin-bottom: 16px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .summary-item {
+      padding: 15px;
+      border: 1px solid #e5e7eb;
+      border-radius: 7px;
+    }
+
+    .summary-item span {
+      display: block;
+      color: #6b7280;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .summary-item strong { font-size: 20px; }
+
+    .message {
+      display: none;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .message.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .message.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .notice {
+      padding: 12px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #555;
+      margin-bottom: 16px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+    }
+
+    th, td {
+      padding: 11px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    th {
+      background: #f9fafb;
+      color: #555;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 20px;
+      background: #f3f4f6;
+      font-size: 12px;
+      text-transform: capitalize;
+    }
+
+    .actions { display: flex; gap: 6px; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 650px) {
+      body { padding: 14px; }
+      .panel { padding: 16px; }
+      .grid, .summary { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+
+  <header>
+    <div>
+      <h1>Payment Management</h1>
+      <p class="muted">Record payments and monitor outstanding order balances.</p>
+    </div>
+    <a href="/" style="color:inherit">Back to Dashboard</a>
+  </header>
+
+  <div id="message" class="message" role="status"></div>
+
+  <section class="panel">
+    <h2>Select Order</h2>
+
+    <div class="field">
+      <label for="orderSelect">Order</label>
+      <select id="orderSelect">
+        <option value="">Loading orders...</option>
+      </select>
+    </div>
+
+    <div id="orderSummary" class="hidden">
+      <div class="summary">
+        <div class="summary-item">
+          <span>Order Total</span>
+          <strong id="orderTotal">₱0.00</strong>
+        </div>
+
+        <div class="summary-item">
+          <span>Amount Paid</span>
+          <strong id="amountPaid">₱0.00</strong>
+        </div>
+
+        <div class="summary-item">
+          <span>Outstanding Balance</span>
+          <strong id="balance">₱0.00</strong>
+        </div>
+      </div>
+
+      <p class="muted" id="orderDetails"></p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Record Payment</h2>
+
+    <div class="notice">
+      Payments are recorded against the selected order. The system prevents
+      payments that exceed the outstanding balance.
+    </div>
+
+    <form id="paymentForm">
+      <div class="grid">
+        <div class="field">
+          <label for="paymentAmount">Payment Amount (₱)</label>
+          <input
+            id="paymentAmount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            required
+            placeholder="Enter amount"
+          >
+        </div>
+
+        <div class="field">
+          <label for="paymentMethod">Payment Method</label>
+          <select id="paymentMethod" required>
+            <option value="cash">Cash</option>
+            <option value="e_wallet">E-wallet</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="recordButton" type="submit">
+        Record Payment
+      </button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Selected Order Payment History</h2>
+    <div id="orderPayments">Select an order to view payment history.</div>
+  </section>
+
+  <section class="panel">
+    <h2>All Payment Records</h2>
+
+    <button class="secondary" id="refreshButton" type="button">
+      Refresh Records
+    </button>
+
+    <div id="allPayments" style="margin-top:16px">
+      Loading payment records...
+    </div>
+  </section>
+
+  <p class="notice">
+    Prototype demonstration system. Voiding a payment changes its system
+    record and recalculates the order balance. It does not automatically
+    issue a real-world cash or e-wallet refund.
+  </p>
+
+</main>
+
+<script>
+  const API = "/api";
+
+  let currentUser = null;
+  let orders = [];
+  let selectedOrderId = null;
+  let isRecording = false;
+  let isVoiding = false;
+
+  async function api(url, options = {}) {
+    const response = await fetch(API + url, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401) {
+      window.location.href = "/";
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || "Request failed.");
+    }
+
+    return data;
+  }
+
+  function peso(value) {
+    return Number(value || 0).toLocaleString("en-PH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function showMessage(message, type = "success") {
+    const box = document.getElementById("message");
+    box.textContent = message;
+    box.className = "message " + type;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function addCell(row, value) {
+    const cell = document.createElement("td");
+    cell.textContent = value == null ? "—" : String(value);
+    row.appendChild(cell);
+    return cell;
+  }
+
+  function createTable(headers, rows) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-wrap";
+
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+
+    headers.forEach(header => {
+      const th = document.createElement("th");
+      th.textContent = header;
+      headerRow.appendChild(th);
+    });
+
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+
+    rows.forEach(row => tbody.appendChild(row));
+
+    table.appendChild(tbody);
+    wrapper.appendChild(table);
+
+    return wrapper;
+  }
+
+  async function checkUser() {
+    const data = await api("/auth/me");
+    currentUser = data.user;
+  }
+
+  async function loadOrders() {
+    const data = await api("/orders");
+    orders = data.orders || [];
+
+    const select = document.getElementById("orderSelect");
+    select.replaceChildren();
+
+    select.add(new Option("Choose an order", ""));
+
+    orders.forEach(order => {
+      const option = new Option(
+        order.order_number +
+        " — ₱" + peso(order.total_amount) +
+        " (" + order.payment_status + ")",
+        order.id
+      );
+
+      select.add(option);
+    });
+
+    if (selectedOrderId &&
+        orders.some(order => String(order.id) === selectedOrderId)) {
+      select.value = selectedOrderId;
+      await loadSelectedOrder();
+    } else {
+      selectedOrderId = null;
+      document.getElementById("orderSummary").classList.add("hidden");
+      document.getElementById("orderPayments").textContent =
+        "Select an order to view payment history.";
+    }
+  }
+
+  async function loadSelectedOrder() {
+    const orderId = document.getElementById("orderSelect").value;
+
+    selectedOrderId = orderId || null;
+
+    if (!orderId) {
+      document.getElementById("orderSummary").classList.add("hidden");
+      document.getElementById("orderPayments").textContent =
+        "Select an order to view payment history.";
+      return;
+    }
+
+    const data = await api(
+      "/payments/order/" + encodeURIComponent(orderId)
+    );
+
+    const order = data.order;
+
+    document.getElementById("orderSummary").classList.remove("hidden");
+
+    document.getElementById("orderTotal").textContent =
+      "₱" + peso(order.total_amount);
+
+    document.getElementById("amountPaid").textContent =
+      "₱" + peso(order.amount_paid);
+
+    document.getElementById("balance").textContent =
+      "₱" + peso(order.outstanding_balance);
+
+    document.getElementById("orderDetails").textContent =
+      order.order_number +
+      " · Preparation: " + order.preparation_status +
+      " · Payment: " + order.payment_status;
+
+    const amountInput = document.getElementById("paymentAmount");
+    const recordButton = document.getElementById("recordButton");
+
+    amountInput.value = Number(order.outstanding_balance) > 0
+      ? Number(order.outstanding_balance).toFixed(2)
+      : "";
+
+    const canPay =
+      order.preparation_status !== "cancelled" &&
+      order.payment_status !== "voided" &&
+      Number(order.outstanding_balance) > 0;
+
+    amountInput.disabled = !canPay;
+    document.getElementById("paymentMethod").disabled = !canPay;
+    recordButton.disabled = !canPay;
+
+    renderOrderPayments(data.payments || []);
+  }
+
+  function renderOrderPayments(payments) {
+    const container = document.getElementById("orderPayments");
+    container.replaceChildren();
+
+    if (!payments.length) {
+      container.textContent = "No payments recorded for this order.";
+      return;
+    }
+
+    const rows = payments.map(payment => {
+      const row = document.createElement("tr");
+
+      addCell(row, "#" + payment.id);
+      addCell(row, "₱" + peso(payment.amount));
+      addCell(row, payment.payment_method.replace("_", " "));
+      addCell(row, payment.payment_status);
+      addCell(row, new Date(payment.paid_at).toLocaleString());
+      addCell(row, payment.recorded_by_name || "—");
+
+      const actionCell = document.createElement("td");
+
+      if (
+        currentUser.role === "owner" &&
+        payment.payment_status === "completed"
+      ) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Void";
+        button.className = "danger";
+
+        button.addEventListener("click", () => {
+          voidPayment(payment.id);
+        });
+
+        actionCell.appendChild(button);
+      } else {
+        actionCell.textContent = "—";
+      }
+
+      row.appendChild(actionCell);
+      return row;
+    });
+
+    container.appendChild(createTable(
+      ["Payment ID", "Amount", "Method", "Status", "Date", "Recorded By", "Action"],
+      rows
+    ));
+  }
+
+  async function loadAllPayments() {
+    const container = document.getElementById("allPayments");
+    container.textContent = "Loading payment records...";
+
+    const data = await api("/payments");
+    container.replaceChildren();
+
+    if (!data.payments.length) {
+      container.textContent = "No payment records found.";
+      return;
+    }
+
+    const rows = data.payments.map(payment => {
+      const row = document.createElement("tr");
+
+      addCell(row, "#" + payment.id);
+      addCell(row, payment.order_number);
+      addCell(row, "₱" + peso(payment.amount));
+      addCell(row, payment.payment_method.replace("_", " "));
+      addCell(row, payment.payment_status);
+      addCell(row, payment.recorded_by_name || "—");
+      addCell(row, new Date(payment.paid_at).toLocaleString());
+
+      return row;
+    });
+
+    container.appendChild(createTable(
+      ["Payment ID", "Order", "Amount", "Method", "Status", "Recorded By", "Date"],
+      rows
+    ));
+  }
+
+  async function recordPayment(event) {
+    event.preventDefault();
+
+    if (isRecording) return;
+
+    if (!selectedOrderId) {
+      showMessage("Please select an order first.", "error");
+      return;
+    }
+
+    const amount = document.getElementById("paymentAmount").value;
+    const paymentMethod = document.getElementById("paymentMethod").value;
+
+    if (!amount || !Number.isFinite(Number(amount)) ||
+        Number(amount) <= 0) {
+      showMessage("Enter a valid payment amount.", "error");
+      return;
+    }
+
+    if (!window.crypto || !crypto.randomUUID) {
+      showMessage(
+        "Your browser does not support secure payment request keys. Please use an updated browser.",
+        "error"
+      );
+      return;
+    }
+
+    isRecording = true;
+
+    const button = document.getElementById("recordButton");
+    button.disabled = true;
+    button.textContent = "Recording Payment...";
+
+    try {
+      const result = await api("/payments", {
+        method: "POST",
+        body: JSON.stringify({
+          orderId: selectedOrderId,
+          amount,
+          paymentMethod,
+          idempotencyKey: crypto.randomUUID()
+        })
+      });
+
+      showMessage(
+        result.message +
+        " Amount recorded: ₱" + peso(result.payment.amount)
+      );
+
+      await loadOrders();
+      await loadSelectedOrder();
+      await loadAllPayments();
+
+    } catch (error) {
+      showMessage(error.message, "error");
+    } finally {
+      isRecording = false;
+      button.textContent = "Record Payment";
+      await refreshPaymentButton();
+    }
+  }
+
+  async function refreshPaymentButton() {
+    if (!selectedOrderId) return;
+
+    try {
+      await loadSelectedOrder();
+    } catch (error) {
+      showMessage(error.message, "error");
+    }
+  }
+
+  async function voidPayment(paymentId) {
+    if (isVoiding) return;
+
+    const reason = prompt(
+      "Enter the reason for voiding payment #" + paymentId + ":"
+    );
+
+    if (!reason || !reason.trim()) {
+      return;
+    }
+
+    if (!confirm(
+      "Are you sure you want to void this payment record? " +
+      "This will recalculate the order's outstanding balance."
+    )) {
+      return;
+    }
+
+    isVoiding = true;
+
+    try {
+      const result = await api(
+        "/payments/" + encodeURIComponent(paymentId) + "/void",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            reason: reason.trim()
+          })
+        }
+      );
+
+      showMessage(result.message);
+
+      await loadOrders();
+      await loadSelectedOrder();
+      await loadAllPayments();
+
+    } catch (error) {
+      showMessage(error.message, "error");
+    } finally {
+      isVoiding = false;
+    }
+  }
+
+  async function initialize() {
+    try {
+      await checkUser();
+      await loadOrders();
+      await loadAllPayments();
+    } catch (error) {
+      showMessage(error.message, "error");
+    }
+  }
+
+  document
+    .getElementById("orderSelect")
+    .addEventListener("change", () => {
+      loadSelectedOrder().catch(error => {
+        showMessage(error.message, "error");
+      });
+    });
+
+  document
+    .getElementById("paymentForm")
+    .addEventListener("submit", recordPayment);
+
+  document
+    .getElementById("refreshButton")
+    .addEventListener("click", async () => {
+      try {
+        await loadOrders();
+        await loadAllPayments();
+        showMessage("Payment records refreshed.");
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    });
+
+  initialize();
+</script>
+</body>
+</html>
