@@ -6,208 +6,252 @@ const { requireAuth, requireRole } = require("./auth");
 
 const router = express.Router();
 
-// All menu management requires an authenticated owner or employee.
 router.use(requireAuth);
 
-const categorySchema = z.object({
-  name: z.string().trim().min(2).max(100)
+// Accept prices with no more than two decimal places.
+const priceSchema = z.union([
+  z.number().finite().min(0).max(9999999999.99),
+  z.string().trim().regex(/^\d+(\.\d{1,2})?$/)
+]).transform(Number).refine(
+  value => Number.isFinite(value) && value <= 9999999999.99,
+  "Invalid price."
+);
+
+const menuItemSchema = z.object({
+  categoryId: z.union([
+    z.string().regex(/^[1-9]\d*$/),
+    z.number().int().positive()
+  ]).nullable().optional(),
+  name: z.string().trim().min(2).max(150),
+  description: z.string().trim().max(1000).nullable().optional(),
+  price: priceSchema,
+  isAvailable: z.boolean().optional()
 });
 
-// GET ALL CATEGORIES
-router.get("/categories", async (req, res, next) => {
+const updateSchema = menuItemSchema.partial()
+  .refine(data => Object.keys(data).length > 0);
+
+// GET MENU ITEMS
+// Both owners and employees can view menu items.
+router.get("/items", async (req, res, next) => {
   try {
+    const conditions = [];
+    const values = [];
+
+    if (req.query.categoryId !== undefined) {
+      if (!/^[1-9]\d*$/.test(req.query.categoryId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid category ID."
+        });
+      }
+
+      values.push(req.query.categoryId);
+      conditions.push(`mi.category_id = $${values.length}`);
+    }
+
+    const whereClause = conditions.length
+      ? `WHERE ${conditions.join(" AND ")}`
+      : "";
+
     const result = await query(
-      `SELECT id, name, created_at
-       FROM menu_categories
-       ORDER BY name ASC`
+      `SELECT
+         mi.id,
+         mi.category_id,
+         mc.name AS category_name,
+         mi.name,
+         mi.description,
+         mi.price,
+         mi.is_available,
+         mi.created_at
+       FROM menu_items mi
+       LEFT JOIN menu_categories mc
+         ON mc.id = mi.category_id
+       ${whereClause}
+       ORDER BY mi.name ASC`,
+      values
     );
 
     res.json({
       success: true,
-      categories: result.rows
+      items: result.rows
     });
   } catch (error) {
     next(error);
   }
 });
 
-// CREATE CATEGORY
-router.post(
-  "/categories",
-  requireRole("owner"),
-  async (req, res, next) => {
-    const validation = categorySchema.safeParse(req.body);
+// CREATE MENU ITEM
+// Only the owner can add menu items.
+router.post("/items", requireRole("owner"), async (req, res, next) => {
+  const validation = menuItemSchema.safeParse(req.body);
 
-    if (!validation.success) {
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide valid menu item information."
+    });
+  }
+
+  const data = validation.data;
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `INSERT INTO menu_items
+       (category_id, name, description, price, is_available)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, category_id, name, description, price,
+                 is_available, created_at`,
+      [
+        data.categoryId ?? null,
+        data.name,
+        data.description ?? null,
+        data.price,
+        data.isAvailable ?? true
+      ]
+    );
+
+    const item = result.rows[0];
+
+    await client.query(
+      `INSERT INTO audit_logs (user_id, action, description)
+       VALUES ($1, $2, $3)`,
+      [
+        req.user.id,
+        "MENU_ITEM_CREATED",
+        `Created menu item: ${item.name}`
+      ]
+    );
+
+    await client.query("COMMIT");
+
+    res.status(201).json({
+      success: true,
+      message: "Menu item created successfully.",
+      item
+    });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+
+    if (error.code === "23503") {
       return res.status(400).json({
         success: false,
-        message: "Please provide a valid category name."
+        message: "The selected category does not exist."
       });
     }
 
-    try {
-      const result = await query(
-        `INSERT INTO menu_categories (name)
-         VALUES ($1)
-         RETURNING id, name, created_at`,
-        [validation.data.name]
-      );
-
-      await query(
-        `INSERT INTO audit_logs (user_id, action, description)
-         VALUES ($1, $2, $3)`,
-        [
-          req.user.id,
-          "MENU_CATEGORY_CREATED",
-          `Created category: ${validation.data.name}`
-        ]
-      );
-
-      res.status(201).json({
-        success: true,
-        message: "Category created successfully.",
-        category: result.rows[0]
-      });
-    } catch (error) {
-      if (error.code === "23505") {
-        return res.status(409).json({
-          success: false,
-          message: "A category with that name already exists."
-        });
-      }
-
-      next(error);
-    }
+    next(error);
+  } finally {
+    client.release();
   }
-);
+});
 
-// RENAME CATEGORY
+// UPDATE MENU ITEM
+// Only the owner can edit menu items and prices.
 router.patch(
-  "/categories/:id",
+  "/items/:id",
   requireRole("owner"),
   async (req, res, next) => {
     if (!/^[1-9]\d*$/.test(req.params.id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid category ID."
+        message: "Invalid menu item ID."
       });
     }
 
-    const validation = categorySchema.safeParse(req.body);
+    const validation = updateSchema.safeParse(req.body);
 
     if (!validation.success) {
       return res.status(400).json({
         success: false,
-        message: "Please provide a valid category name."
+        message: "Please provide valid menu item information."
       });
     }
+
+    const changes = validation.data;
+    const client = await pool.connect();
 
     try {
-      const result = await query(
-        `UPDATE menu_categories
-         SET name = $1
-         WHERE id = $2
-         RETURNING id, name, created_at`,
-        [validation.data.name, req.params.id]
-      );
+      await client.query("BEGIN");
 
-      if (result.rowCount === 0) {
-        return res.status(404).json({
-          success: false,
-          message: "Category not found."
-        });
-      }
-
-      await query(
-        `INSERT INTO audit_logs (user_id, action, description)
-         VALUES ($1, $2, $3)`,
-        [
-          req.user.id,
-          "MENU_CATEGORY_UPDATED",
-          `Renamed category to: ${validation.data.name}`
-        ]
-      );
-
-      res.json({
-        success: true,
-        message: "Category updated successfully.",
-        category: result.rows[0]
-      });
-    } catch (error) {
-      if (error.code === "23505") {
-        return res.status(409).json({
-          success: false,
-          message: "A category with that name already exists."
-        });
-      }
-
-      next(error);
-    }
-  }
-);
-
-// DELETE CATEGORY
-router.delete(
-  "/categories/:id",
-  requireRole("owner"),
-  async (req, res, next) => {
-    if (!/^[1-9]\d*$/.test(req.params.id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid category ID."
-      });
-    }
-
-    try {
-      const result = await query(
-        `DELETE FROM menu_categories
+      const existing = await client.query(
+        `SELECT id, category_id, name, description, price, is_available
+         FROM menu_items
          WHERE id = $1
-           AND NOT EXISTS (
-             SELECT 1
-             FROM menu_items
-             WHERE category_id = menu_categories.id
-           )
-         RETURNING id, name`,
+         FOR UPDATE`,
         [req.params.id]
       );
 
-      if (result.rowCount === 0) {
-        const existing = await query(
-          `SELECT id
-           FROM menu_categories
-           WHERE id = $1`,
-          [req.params.id]
-        );
+      if (existing.rowCount === 0) {
+        await client.query("ROLLBACK");
 
-        if (existing.rowCount === 0) {
-          return res.status(404).json({
-            success: false,
-            message: "Category not found."
-          });
-        }
-
-        return res.status(409).json({
+        return res.status(404).json({
           success: false,
-          message: "This category contains menu items and cannot be deleted."
+          message: "Menu item not found."
         });
       }
 
-      await query(
+      const oldItem = existing.rows[0];
+
+      const result = await client.query(
+        `UPDATE menu_items
+         SET category_id = $1,
+             name = $2,
+             description = $3,
+             price = $4,
+             is_available = $5
+         WHERE id = $6
+         RETURNING id, category_id, name, description, price,
+                   is_available, created_at`,
+        [
+          changes.categoryId !== undefined
+            ? changes.categoryId
+            : oldItem.category_id,
+          changes.name ?? oldItem.name,
+          changes.description !== undefined
+            ? changes.description
+            : oldItem.description,
+          changes.price ?? oldItem.price,
+          changes.isAvailable ?? oldItem.is_available,
+          req.params.id
+        ]
+      );
+
+      const item = result.rows[0];
+
+      await client.query(
         `INSERT INTO audit_logs (user_id, action, description)
          VALUES ($1, $2, $3)`,
         [
           req.user.id,
-          "MENU_CATEGORY_DELETED",
-          `Deleted category: ${result.rows[0].name}`
+          "MENU_ITEM_UPDATED",
+          `Updated menu item: ${oldItem.name}`
         ]
       );
 
+      await client.query("COMMIT");
+
       res.json({
         success: true,
-        message: "Category deleted successfully."
+        message: "Menu item updated successfully.",
+        item
       });
     } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+
+      if (error.code === "23503") {
+        return res.status(400).json({
+          success: false,
+          message: "The selected category does not exist."
+        });
+      }
+
       next(error);
+    } finally {
+      client.release();
     }
   }
 );
