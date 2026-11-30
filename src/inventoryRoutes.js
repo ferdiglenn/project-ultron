@@ -26,6 +26,19 @@ const unitCostSchema = z.union([
     .transform(Number)
 ]);
 
+const expirationDateSchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  });
+
 const movementSchema = z.object({
   ingredientId: z.union([
     z.number().int().positive(),
@@ -43,6 +56,7 @@ const movementSchema = z.object({
   quantity: quantitySchema,
   direction: z.enum(["in", "out"]).optional(),
   unitCost: unitCostSchema.optional(),
+  expirationDate: expirationDateSchema.optional(),
   reason: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(1000).optional()
 });
@@ -86,6 +100,7 @@ router.get("/movements", async (req, res, next) => {
          im.unit_cost,
          im.reference_type,
          im.reference_id,
+         im.batch_id,
          im.reason,
          im.notes,
          im.created_at,
@@ -99,6 +114,44 @@ router.get("/movements", async (req, res, next) => {
     res.json({
       success: true,
       movements: result.rows
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET INGREDIENT BATCHES
+router.get("/batches", async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT
+         b.id,
+         b.ingredient_id,
+         i.name AS ingredient_name,
+         i.unit,
+         b.received_quantity,
+         b.remaining_quantity,
+         b.unit_cost,
+         b.received_at,
+         b.expiration_date,
+         b.recorded_by,
+         u.full_name AS recorded_by_name,
+         CASE
+           WHEN b.expiration_date IS NOT NULL
+             AND b.expiration_date < CURRENT_DATE
+             AND b.remaining_quantity > 0
+           THEN TRUE
+           ELSE FALSE
+         END AS is_expired
+       FROM ingredient_batches b
+       JOIN ingredients i ON i.id = b.ingredient_id
+       LEFT JOIN users u ON u.id = b.recorded_by
+       ORDER BY b.received_at DESC, b.id DESC`
+    );
+
+    res.json({
+      success: true,
+      batches: result.rows
     });
   } catch (error) {
     next(error);
@@ -119,7 +172,6 @@ router.post("/movements", async (req, res, next) => {
   const data = validation.data;
   const isOwner = req.user.role === "owner";
 
-  // Opening stock and adjustments are owner-only.
   if (
     ["opening_stock", "adjustment"].includes(data.movementType) &&
     !isOwner
@@ -130,7 +182,16 @@ router.post("/movements", async (req, res, next) => {
     });
   }
 
-  // Determine stock direction.
+  if (
+    data.expirationDate &&
+    data.movementType !== "purchase"
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Expiration dates can only be assigned to purchases."
+    });
+  }
+
   let direction;
 
   if (
@@ -169,7 +230,7 @@ router.post("/movements", async (req, res, next) => {
   try {
     await client.query("BEGIN");
 
-    // Lock the ingredient row to prevent concurrent stock changes.
+    // Lock ingredient to prevent concurrent stock changes.
     const ingredientResult = await client.query(
       `SELECT id, name, unit, current_stock
        FROM ingredients
@@ -227,7 +288,41 @@ router.post("/movements", async (req, res, next) => {
       });
     }
 
-    // Update ingredient stock.
+    // For outgoing movements, reduce tracked batches FIFO.
+    // Any remaining quantity is treated as older, untracked stock.
+    if (direction === "out") {
+      const batchesResult = await client.query(
+        `SELECT id, remaining_quantity
+         FROM ingredient_batches
+         WHERE ingredient_id = $1
+           AND remaining_quantity > 0
+         ORDER BY received_at ASC, id ASC
+         FOR UPDATE`,
+        [data.ingredientId]
+      );
+
+      let remainingToDeduct = Number(data.quantity);
+
+      for (const batch of batchesResult.rows) {
+        if (remainingToDeduct <= 0) break;
+
+        const available = Number(batch.remaining_quantity);
+        const deduction = Math.min(available, remainingToDeduct);
+
+        await client.query(
+          `UPDATE ingredient_batches
+           SET remaining_quantity = remaining_quantity - $1
+           WHERE id = $2`,
+          [deduction, batch.id]
+        );
+
+        remainingToDeduct = Number(
+          (remainingToDeduct - deduction).toFixed(3)
+        );
+      }
+    }
+
+    // Update aggregate ingredient stock.
     const stockResult = await client.query(
       direction === "in"
         ? `UPDATE ingredients
@@ -246,7 +341,39 @@ router.post("/movements", async (req, res, next) => {
       throw new Error("Stock update failed. Please try again.");
     }
 
-    // Record the inventory movement.
+    // Create a batch for new purchases and opening stock.
+    let batchId = null;
+
+    if (
+      data.movementType === "purchase" ||
+      data.movementType === "opening_stock"
+    ) {
+      const batchResult = await client.query(
+        `INSERT INTO ingredient_batches (
+           ingredient_id,
+           received_quantity,
+           remaining_quantity,
+           unit_cost,
+           expiration_date,
+           recorded_by
+         )
+         VALUES ($1, $2, $2, $3, $4, $5)
+         RETURNING id`,
+        [
+          data.ingredientId,
+          data.quantity,
+          data.movementType === "purchase"
+            ? data.unitCost ?? null
+            : null,
+          data.expirationDate || null,
+          req.user.id
+        ]
+      );
+
+      batchId = batchResult.rows[0].id;
+    }
+
+    // Record inventory movement.
     const movementResult = await client.query(
       `INSERT INTO inventory_movements (
          ingredient_id,
@@ -255,10 +382,11 @@ router.post("/movements", async (req, res, next) => {
          direction,
          quantity,
          unit_cost,
+         batch_id,
          reason,
          notes
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         data.ingredientId,
@@ -269,12 +397,13 @@ router.post("/movements", async (req, res, next) => {
         data.movementType === "purchase"
           ? data.unitCost ?? null
           : null,
+        batchId,
         data.reason || null,
         data.notes || null
       ]
     );
 
-    // Record the action in the audit log.
+    // Record action in audit log.
     await client.query(
       `INSERT INTO audit_logs (
          user_id,
@@ -295,6 +424,7 @@ router.post("/movements", async (req, res, next) => {
       success: true,
       message: "Inventory movement recorded successfully.",
       movement: movementResult.rows[0],
+      batchId,
       newStock: stockResult.rows[0].current_stock
     });
   } catch (error) {
