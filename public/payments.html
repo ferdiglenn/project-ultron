@@ -263,6 +263,9 @@
   let currentBalance = 0;
   let isSubmitting = false;
 
+  // Reuse the same key when retrying the same payment request.
+  let pendingPayment = null;
+
   async function api(url, options = {}) {
     const response = await fetch(API + url, {
       credentials: "same-origin",
@@ -453,10 +456,7 @@
         addCell(row, "₱" + peso(payment.amount));
         addCell(row, payment.payment_method.replaceAll("_", " "));
 
-        const statusCell = addCell(
-          row,
-          payment.payment_status
-        );
+        const statusCell = addCell(row, payment.payment_status);
 
         const status = document.createElement("span");
         status.className = "status";
@@ -521,6 +521,8 @@
 
     const amountInput = document.getElementById("amount");
     const amount = Number(amountInput.value);
+    const paymentMethod =
+      document.getElementById("paymentMethod").value;
 
     if (
       !Number.isFinite(amount) ||
@@ -543,11 +545,24 @@
       return;
     }
 
+    const signature = [
+      selectedOrder.id,
+      amount.toFixed(2),
+      paymentMethod
+    ].join("|");
+
+    if (!pendingPayment || pendingPayment.signature !== signature) {
+      pendingPayment = {
+        signature,
+        key: window.crypto.randomUUID()
+      };
+    }
+
     const payload = {
       orderId: String(selectedOrder.id),
       amount: amount.toFixed(2),
-      paymentMethod: document.getElementById("paymentMethod").value,
-      idempotencyKey: window.crypto.randomUUID()
+      paymentMethod,
+      idempotencyKey: pendingPayment.key
     };
 
     const button = document.getElementById("submitButton");
@@ -561,6 +576,9 @@
         method: "POST",
         body: JSON.stringify(payload)
       });
+
+      // Clear the pending request only after confirmed success.
+      pendingPayment = null;
 
       showMessage(
         result.message +
@@ -577,7 +595,7 @@
     } catch (error) {
       showMessage(error.message, "error");
 
-      // Refresh records before allowing another attempt.
+      // Keep the same idempotency key for a retry.
       await loadOrders();
       await loadPayments();
 
