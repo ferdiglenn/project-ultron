@@ -347,10 +347,29 @@
           showMessage(error.message);
         }
       };
+const remove = document.createElement("button");
+remove.className = "secondary";
+remove.textContent = "Delete";
 
+remove.onclick = async () => {
+  if (!confirm(
+    `Permanently delete "${item.name}"? This cannot be undone.`
+  )) return;
+
+  try {
+    await api(`/api/menu/items/${item.id}`, {
+      method: "DELETE"
+    });
+
+    await loadItems();
+    showMessage("Menu item deleted.");
+  } catch (error) {
+    showMessage(error.message);
+  }
+};
       const actions = document.createElement("div");
       actions.className = "actions";
-      actions.append(edit, availability);
+      actions.append(edit, availability, remove);
 
       div.append(name, details, description, actions);
       container.appendChild(div);
