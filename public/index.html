@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Sign In</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #f5f5f4;
+      color: #292524;
+      font-family: Arial, sans-serif;
+    }
+
+    .login-container {
+      width: 100%;
+      max-width: 380px;
+      padding: 32px;
+      background: white;
+      border: 1px solid #e7e5e4;
+      border-radius: 10px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 25px;
+    }
+
+    .subtitle {
+      margin: 0 0 28px;
+      color: #78716c;
+      font-size: 14px;
+    }
+
+    label {
+      display: block;
+      margin: 16px 0 7px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #d6d3d1;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+
+    input:focus {
+      outline: 2px solid #57534e;
+      outline-offset: 1px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      background: #292524;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #message {
+      margin-top: 18px;
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .account-info {
+      margin-top: 20px;
+      padding: 14px;
+      background: #f5f5f4;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="login-container">
+    <section id="loginSection">
+      <h1>Merchant</h1>
+      <p class="subtitle">Sign in to your account.</p>
+
+      <form id="loginForm">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          autocomplete="username"
+          required
+        >
+
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button id="loginButton" type="submit">
+          Sign In
+        </button>
+      </form>
+    </section>
+
+    <section id="dashboardSection" class="hidden">
+      <h1>Welcome</h1>
+      <p class="subtitle">You are signed in.</p>
+
+      <div class="account-info" id="accountInfo"></div>
+
+      <button id="logoutButton" type="button">
+        Sign Out
+      </button>
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const loginButton = document.getElementById("loginButton");
+    const loginSection = document.getElementById("loginSection");
+    const dashboardSection = document.getElementById("dashboardSection");
+    const message = document.getElementById("message");
+
+    function showAccount(user) {
+      loginSection.classList.add("hidden");
+      dashboardSection.classList.remove("hidden");
+
+      document.getElementById("accountInfo").textContent =
+        `Name: ${user.fullName} | Username: ${user.username} | Role: ${user.role}`;
+      
+      message.textContent = "Authentication successful.";
+    }
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      loginButton.disabled = true;
+      message.textContent = "Signing in...";
+
+      try {
+        const response = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          message.textContent = result.message || "Login failed.";
+          return;
+        }
+
+        const sessionResponse = await fetch("/api/auth/me", {
+          credentials: "same-origin"
+        });
+
+        const session = await sessionResponse.json();
+
+        if (!sessionResponse.ok) {
+          message.textContent = "Login succeeded, but session verification failed.";
+          return;
+        }
+
+        showAccount(session.user);
+        loginForm.reset();
+
+      } catch (error) {
+        message.textContent = "Unable to connect to the server.";
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutButton").addEventListener("click", async () => {
+      try {
+        const response = await fetch("/api/auth/logout", {
+          method: "POST",
+          credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          message.textContent = result.message || "Sign out failed.";
+          return;
+        }
+
+        dashboardSection.classList.add("hidden");
+        loginSection.classList.remove("hidden");
+        message.textContent = "You have signed out successfully.";
+
+      } catch (error) {
+        message.textContent = "Unable to connect to the server.";
+      }
+    });
+  </script>
+</body>
+</html>
