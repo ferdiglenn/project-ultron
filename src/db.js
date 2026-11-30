@@ -12,7 +12,7 @@ const pool = new Pool({
 
   // SSL connection for Supabase
   ssl: {
-    rejectUnauthorized: false
+    rejectUnauthorized: true
   },
 
   // Connection pool settings
