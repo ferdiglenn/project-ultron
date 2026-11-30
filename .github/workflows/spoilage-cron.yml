@@ -1,0 +1,23 @@
+
+name: Daily Ingredient Spoilage Processing
+
+on:
+  schedule:
+    - cron: "5 16 * * *"
+  workflow_dispatch:
+
+jobs:
+  process-expired-batches:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Process expired ingredient batches
+        env:
+          SPOILAGE_CRON_SECRET: ${{ secrets.SPOILAGE_CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "x-cron-secret: ${SPOILAGE_CRON_SECRET}" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            https://project-ultron-api.onrender.com/api/spoilage/cron
