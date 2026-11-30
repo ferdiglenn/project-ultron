@@ -4,14 +4,13 @@ require("dotenv").config();
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
+const { query, closeDatabase } = require("./db");
 
 const app = express();
 
 // Basic application settings
 app.disable("x-powered-by");
-
 app.use(helmet());
-
 app.use(express.json({ limit: "1mb" }));
 
 // Allow requests from our configured frontend
@@ -22,7 +21,7 @@ app.use(
   })
 );
 
-// Test route
+// API test route
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -30,13 +29,33 @@ app.get("/", (req, res) => {
   });
 });
 
-// Health check
+// Application health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     status: "healthy",
     application: "Project Ultron"
   });
+});
+
+// Supabase database connection test
+app.get("/api/health/database", async (req, res) => {
+  try {
+    await query("SELECT 1");
+
+    res.status(200).json({
+      success: true,
+      database: "connected"
+    });
+  } catch (error) {
+    console.error("Database health check failed:", error.message);
+
+    res.status(503).json({
+      success: false,
+      database: "unavailable",
+      message: "Database connection failed."
+    });
+  }
 });
 
 // Handle unknown routes
@@ -60,6 +79,25 @@ app.use((err, req, res, next) => {
 // Start server
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Project Ultron running on port ${PORT}`);
 });
+
+// Graceful shutdown
+async function shutdown(signal) {
+  console.log(`${signal} received. Shutting down...`);
+
+  server.close(async () => {
+    try {
+      await closeDatabase();
+      console.log("Database connection closed.");
+      process.exit(0);
+    } catch (error) {
+      console.error("Shutdown error:", error.message);
+      process.exit(1);
+    }
+  });
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
