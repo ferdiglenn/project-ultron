@@ -141,7 +141,9 @@ function showMessage(text, type = "success") {
 
 async function checkUser() {
   const data = await api("/api/auth/me");
-
+  isOwner = data.user.role === "owner";
+  editor.hidden = true;
+}
   if (data.user.role !== "owner") {
     editor.hidden = true;
   }
