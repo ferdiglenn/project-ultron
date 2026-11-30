@@ -151,7 +151,7 @@ async function loadData() {
     await checkUser();
 
     const [menuData, ingredientData, recipeData] = await Promise.all([
-      api("/api/menu"),
+      api("/api/menu/items"),
       api("/api/ingredients"),
       api("/api/recipes")
     ]);
