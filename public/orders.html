@@ -72,6 +72,7 @@
       font-weight: 600;
       background: #222;
       color: white;
+      touch-action: manipulation;
     }
 
     button:disabled { opacity: .5; cursor: not-allowed; }
@@ -238,6 +239,7 @@
   const API = "/api";
   let menuItems = [];
   let isCreatingOrder = false;
+  let updatingOrders = new Set();
 
   async function api(url, options = {}) {
     const response = await fetch(API + url, {
@@ -499,22 +501,25 @@
 
           ["preparing", "served"].forEach(nextStatus => {
             const button = document.createElement("button");
+            button.type = "button";
             button.textContent =
               nextStatus.charAt(0).toUpperCase() + nextStatus.slice(1);
 
-            button.addEventListener("click", () =>
-              updateStatus(order.id, nextStatus)
-            );
+            button.addEventListener("click", () => {
+              updateStatus(order.id, nextStatus);
+            });
 
             actions.appendChild(button);
           });
 
           const cancel = document.createElement("button");
+          cancel.type = "button";
           cancel.textContent = "Cancel Order";
           cancel.className = "danger";
 
           cancel.addEventListener("click", () => {
             const reason = prompt("Enter the reason for cancellation:");
+
             if (reason && reason.trim()) {
               updateStatus(order.id, "cancelled", reason.trim());
             }
@@ -532,10 +537,15 @@
   }
 
   async function updateStatus(id, status, reason) {
-    if (!confirm("Update this order to " + status + "?")) return;
+    const orderId = String(id);
+
+    if (updatingOrders.has(orderId)) return;
+
+    updatingOrders.add(orderId);
+    showMessage("Updating order status to " + status + "...");
 
     try {
-      await api("/orders/" + id + "/status", {
+      await api("/orders/" + encodeURIComponent(orderId) + "/status", {
         method: "PATCH",
         body: JSON.stringify({
           status,
@@ -547,6 +557,8 @@
       await loadOrders();
     } catch (error) {
       showMessage(error.message, "error");
+    } finally {
+      updatingOrders.delete(orderId);
     }
   }
 
@@ -560,7 +572,7 @@
     }
   }
 
-  // Explicitly connect the buttons to their functions.
+  // Explicit button event listeners.
   document
     .getElementById("createButton")
     .addEventListener("click", createOrder);
