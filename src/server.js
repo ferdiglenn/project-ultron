@@ -9,6 +9,7 @@ const path = require("path");
 const { query, closeDatabase } = require("./db");
 const authRoutes = require("./authRoutes");
 const setupRoutes = require("./setupRoutes");
+const employeeRoutes = require("./employeeRoutes");
 
 const app = express();
 
@@ -39,10 +40,8 @@ app.use(
   })
 );
 
-// Serve the temporary owner setup page and future frontend files.
 app.use(express.static(path.join(__dirname, "../public")));
 
-// Main API route
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -50,7 +49,6 @@ app.get("/", (req, res) => {
   });
 });
 
-// Application health check
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -59,7 +57,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Database health check
 app.get("/api/health/database", async (req, res) => {
   try {
     await query("SELECT 1");
@@ -79,13 +76,15 @@ app.get("/api/health/database", async (req, res) => {
   }
 });
 
-// Authentication endpoints
+// Authentication routes
 app.use("/api/auth", authRoutes);
 
-// Initial owner account setup
+// Initial setup routes
 app.use("/api/setup", setupRoutes);
 
-// Handle unknown routes
+// Employee management routes
+app.use("/api/employees", employeeRoutes);
+
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -93,7 +92,6 @@ app.use((req, res) => {
   });
 });
 
-// General error handler
 app.use((err, req, res, next) => {
   console.error("Application error:", err.message);
 
@@ -103,14 +101,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
   console.log(`Project Ultron running on port ${PORT}`);
 });
 
-// Graceful shutdown
 async function shutdown(signal) {
   console.log(`${signal} received. Shutting down...`);
 
