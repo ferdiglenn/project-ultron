@@ -255,5 +255,98 @@ router.patch(
     }
   }
 );
+// DELETE MENU ITEM
+router.delete(
+  "/items/:id",
+  requireRole("owner"),
+  async (req, res, next) => {
+    if (!/^[1-9]\d*$/.test(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid menu item ID."
+      });
+    }
 
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const existing = await client.query(
+        `SELECT id, name
+         FROM menu_items
+         WHERE id = $1
+         FOR UPDATE`,
+        [req.params.id]
+      );
+
+      if (existing.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({
+          success: false,
+          message: "Menu item not found."
+        });
+      }
+
+      const item = existing.rows[0];
+
+      const references = await client.query(
+        `SELECT
+           EXISTS (
+             SELECT 1 FROM order_items WHERE menu_item_id = $1
+           ) AS used_in_orders,
+           EXISTS (
+             SELECT 1 FROM recipes WHERE menu_item_id = $1
+           ) AS has_recipes`,
+        [req.params.id]
+      );
+
+      if (
+        references.rows[0].used_in_orders ||
+        references.rows[0].has_recipes
+      ) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          success: false,
+          message: "This item is linked to existing orders or recipes. Mark it unavailable instead."
+        });
+      }
+
+      await client.query(
+        "DELETE FROM menu_items WHERE id = $1",
+        [req.params.id]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (user_id, action, description)
+         VALUES ($1, $2, $3)`,
+        [
+          req.user.id,
+          "MENU_ITEM_DELETED",
+          `Deleted menu item: ${item.name}`
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      res.json({
+        success: true,
+        message: "Menu item deleted successfully."
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+
+      if (error.code === "23503") {
+        return res.status(409).json({
+          success: false,
+          message: "This item is linked to existing records and cannot be deleted."
+        });
+      }
+
+      next(error);
+    } finally {
+      client.release();
+    }
+  }
+);
 module.exports = router;
