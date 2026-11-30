@@ -80,7 +80,6 @@ async function consumeOrderIngredients(client, order, userId) {
     throw new Error("An order item is missing its menu item reference.");
   }
 
-  // Lock menu items so their recipes cannot change during consumption.
   const menuResult = await client.query(
     `SELECT id
      FROM menu_items
@@ -94,7 +93,6 @@ async function consumeOrderIngredients(client, order, userId) {
     throw new Error("One or more menu items could not be found.");
   }
 
-  // Find the active recipe for every ordered menu item.
   const recipesResult = await client.query(
     `SELECT id, menu_item_id
      FROM recipes
@@ -125,7 +123,7 @@ async function consumeOrderIngredients(client, order, userId) {
     }
   }
 
-  // Calculate total ingredient requirements across all order items.
+  // CALCULATE TOTAL INGREDIENT REQUIREMENTS
   const requirementsResult = await client.query(
     `SELECT
        ri.ingredient_id,
@@ -157,7 +155,7 @@ async function consumeOrderIngredients(client, order, userId) {
     item => String(item.ingredient_id)
   );
 
-  // Lock all affected ingredient records in a consistent order.
+  // LOCK INGREDIENTS IN CONSISTENT ORDER
   const ingredientsResult = await client.query(
     `SELECT id, name, unit, current_stock
      FROM ingredients
@@ -171,7 +169,86 @@ async function consumeOrderIngredients(client, order, userId) {
     ingredientsResult.rows.map(item => [String(item.id), item])
   );
 
-  // Check every ingredient before changing any stock.
+  // PROCESS EXPIRED BATCHES BEFORE CONSUMING INGREDIENTS
+  const expiredBatchesResult = await client.query(
+    `SELECT id, ingredient_id, remaining_quantity
+     FROM ingredient_batches
+     WHERE ingredient_id = ANY($1::bigint[])
+       AND expiration_date IS NOT NULL
+       AND expiration_date < (NOW() AT TIME ZONE 'Asia/Manila')::date
+       AND remaining_quantity > 0
+     ORDER BY ingredient_id, received_at, id
+     FOR UPDATE`,
+    [ingredientIds]
+  );
+
+  for (const batch of expiredBatchesResult.rows) {
+    const expiredQuantity = Number(batch.remaining_quantity);
+    const ingredient = ingredientMap.get(String(batch.ingredient_id));
+
+    if (!ingredient || expiredQuantity <= 0) continue;
+
+    if (Number(ingredient.current_stock) < expiredQuantity) {
+      throw new Error(
+        `Inventory mismatch detected for ${ingredient.name}. Please review its stock records before serving this order.`
+      );
+    }
+
+    await client.query(
+      `UPDATE ingredient_batches
+       SET remaining_quantity = 0
+       WHERE id = $1`,
+      [batch.id]
+    );
+
+    const stockResult = await client.query(
+      `UPDATE ingredients
+       SET current_stock = current_stock - $1
+       WHERE id = $2
+         AND current_stock >= $1
+       RETURNING current_stock`,
+      [expiredQuantity, batch.ingredient_id]
+    );
+
+    if (!stockResult.rowCount) {
+      throw new Error(
+        `Automatic spoilage deduction failed for ${ingredient.name}.`
+      );
+    }
+
+    ingredient.current_stock = stockResult.rows[0].current_stock;
+
+    await client.query(
+      `INSERT INTO inventory_movements (
+         ingredient_id,
+         recorded_by,
+         movement_type,
+         direction,
+         quantity,
+         batch_id,
+         reason,
+         notes
+       )
+       VALUES ($1, $2, 'spoilage', 'out', $3, $4, $5, $6)`,
+      [
+        batch.ingredient_id,
+        userId,
+        expiredQuantity,
+        batch.id,
+        "Automatic expiration spoilage",
+        "Remaining quantity automatically removed because its batch expired."
+      ]
+    );
+
+    await audit(
+      client,
+      userId,
+      "AUTOMATIC_BATCH_SPOILAGE",
+      `Automatically spoiled ${expiredQuantity} ${ingredient.unit} of ${ingredient.name} from expired batch ${batch.id}.`
+    );
+  }
+
+  // CHECK AVAILABLE STOCK AFTER EXPIRED BATCHES ARE REMOVED
   for (const requirement of requirements) {
     const ingredient = ingredientMap.get(
       String(requirement.ingredient_id)
@@ -193,11 +270,96 @@ async function consumeOrderIngredients(client, order, userId) {
     }
   }
 
-  // Deduct stock and record each movement.
+  // FIFO BATCH CONSUMPTION
   for (const requirement of requirements) {
     const ingredient = ingredientMap.get(
       String(requirement.ingredient_id)
     );
+
+    const batchesResult = await client.query(
+      `SELECT id, remaining_quantity
+       FROM ingredient_batches
+       WHERE ingredient_id = $1
+         AND remaining_quantity > 0
+         AND (
+           expiration_date IS NULL
+           OR expiration_date >= (NOW() AT TIME ZONE 'Asia/Manila')::date
+         )
+       ORDER BY received_at ASC, id ASC
+       FOR UPDATE`,
+      [requirement.ingredient_id]
+    );
+
+    let remainingToConsume = Number(requirement.required_quantity);
+
+    for (const batch of batchesResult.rows) {
+      if (remainingToConsume <= 0) break;
+
+      const available = Number(batch.remaining_quantity);
+      const deduction = Math.min(available, remainingToConsume);
+
+      await client.query(
+        `UPDATE ingredient_batches
+         SET remaining_quantity = remaining_quantity - $1
+         WHERE id = $2`,
+        [deduction, batch.id]
+      );
+
+      await client.query(
+        `INSERT INTO inventory_movements (
+           ingredient_id,
+           recorded_by,
+           movement_type,
+           direction,
+           quantity,
+           batch_id,
+           reference_type,
+           reference_id,
+           reason,
+           notes
+         )
+         VALUES ($1, $2, 'sale_usage', 'out', $3, $4, 'order', $5, $6, $7)`,
+        [
+          requirement.ingredient_id,
+          userId,
+          deduction,
+          batch.id,
+          order.id,
+          `Automatic ingredient consumption for order ${order.order_number}`,
+          "Deducted from the oldest available ingredient batch."
+        ]
+      );
+
+      remainingToConsume = Number(
+        (remainingToConsume - deduction).toFixed(3)
+      );
+    }
+
+    // REMAINING QUANTITY MAY BELONG TO LEGACY UNTRACKED STOCK
+    if (remainingToConsume > 0) {
+      await client.query(
+        `INSERT INTO inventory_movements (
+           ingredient_id,
+           recorded_by,
+           movement_type,
+           direction,
+           quantity,
+           reference_type,
+           reference_id,
+           reason,
+           notes
+         )
+         VALUES ($1, $2, 'sale_usage', 'out', $3, 'order', $4, $5, $6)`,
+        [
+          requirement.ingredient_id,
+          userId,
+          remainingToConsume,
+          order.id,
+          `Automatic ingredient consumption for order ${order.order_number}`,
+          "Deducted from legacy stock without batch tracking."
+        ]
+      );
+    }
 
     const stockResult = await client.query(
       `UPDATE ingredients
@@ -216,36 +378,13 @@ async function consumeOrderIngredients(client, order, userId) {
         `Stock deduction failed for ${ingredient.name}.`
       );
     }
-
-    await client.query(
-      `INSERT INTO inventory_movements (
-         ingredient_id,
-         recorded_by,
-         movement_type,
-         direction,
-         quantity,
-         reference_type,
-         reference_id,
-         reason,
-         notes
-       )
-       VALUES ($1, $2, 'sale_usage', 'out', $3, 'order', $4, $5, $6)`,
-      [
-        requirement.ingredient_id,
-        userId,
-        requirement.required_quantity,
-        order.id,
-        `Automatic ingredient consumption for order ${order.order_number}`,
-        "Deducted using the active standard recipe when the order was served."
-      ]
-    );
   }
 
   await audit(
     client,
     userId,
     "ORDER_INVENTORY_CONSUMED",
-    `Automatically deducted recipe ingredients for order ${order.order_number}`
+    `Automatically deducted recipe ingredients using FIFO batches for order ${order.order_number}`
   );
 }
 
@@ -567,8 +706,6 @@ router.patch("/:id/status", async (req, res, next) => {
       });
     }
 
-    // Deduct ingredients only when the order is being served.
-    // Any failure rolls back both the stock changes and status update.
     if (status === "served") {
       await consumeOrderIngredients(client, order, req.user.id);
     }
@@ -619,7 +756,9 @@ router.patch("/:id/status", async (req, res, next) => {
         error.message.startsWith("Ingredient") ||
         error.message.startsWith("This order") ||
         error.message.startsWith("No recipe") ||
-        error.message.startsWith("Stock deduction")
+        error.message.startsWith("Stock deduction") ||
+        error.message.startsWith("Automatic spoilage") ||
+        error.message.startsWith("Inventory mismatch")
       )
     ) {
       return res.status(409).json({
