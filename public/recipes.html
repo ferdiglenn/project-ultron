@@ -1,0 +1,404 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Recipe Management</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background: #f5f6f7;
+      color: #222;
+    }
+    .container { max-width: 1000px; margin: auto; }
+    h1 { margin-bottom: 6px; }
+    .muted { color: #666; font-size: 14px; }
+    .panel {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 15px;
+    }
+    button {
+      cursor: pointer;
+      background: #222;
+      color: white;
+      border: none;
+      margin-top: 12px;
+    }
+    button.secondary { background: #555; }
+    button.danger { background: #a32d2d; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .ingredient-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-top: 12px;
+    }
+    .ingredient-row button { margin: 0; }
+    .recipe {
+      border-top: 1px solid #ddd;
+      padding: 15px 0;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .actions button { width: auto; }
+    .message { margin-top: 12px; font-size: 14px; }
+    .error { color: #b42318; }
+    .success { color: #18753c; }
+    @media (max-width: 600px) {
+      body { padding: 14px; }
+      .ingredient-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Recipe Management</h1>
+  <p class="muted">Manage standard ingredient quantities for each menu item.</p>
+
+  <div id="message" class="message"></div>
+
+  <section class="panel" id="editor" hidden>
+    <h2 id="formTitle">Create Recipe</h2>
+
+    <label for="menuItem">Menu Item</label>
+    <select id="menuItem"></select>
+
+    <div id="ingredientRows"></div>
+
+    <button type="button" class="secondary" id="addIngredient">
+      + Add Ingredient
+    </button>
+
+    <button type="button" id="saveRecipe">Save Recipe</button>
+    <button type="button" class="secondary" id="cancelEdit">Cancel</button>
+  </section>
+
+  <section class="panel">
+    <h2>Recipes</h2>
+    <div id="recipeList">Loading recipes...</div>
+  </section>
+</div>
+
+<script>
+const message = document.getElementById("message");
+const editor = document.getElementById("editor");
+const menuSelect = document.getElementById("menuItem");
+const ingredientRows = document.getElementById("ingredientRows");
+const recipeList = document.getElementById("recipeList");
+
+let menus = [];
+let ingredients = [];
+let editingMenuId = null;
+
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Request failed.");
+  }
+
+  return data;
+}
+
+function showMessage(text, type = "success") {
+  message.textContent = text;
+  message.className = "message " + type;
+}
+
+async function checkUser() {
+  const data = await api("/api/auth/me");
+
+  if (data.user.role !== "owner") {
+    editor.hidden = true;
+  }
+}
+
+async function loadData() {
+  try {
+    await checkUser();
+
+    const [menuData, ingredientData, recipeData] = await Promise.all([
+      api("/api/menu"),
+      api("/api/ingredients"),
+      api("/api/recipes")
+    ]);
+
+    menus = menuData.categories || menuData.menu || menuData.items || [];
+    ingredients = ingredientData.ingredients || [];
+    renderRecipes(recipeData.recipes || []);
+  } catch (error) {
+    showMessage(error.message, "error");
+    recipeList.textContent = "Unable to load recipes.";
+  }
+}
+
+function flattenMenus() {
+  const result = [];
+
+  for (const item of menus) {
+    if (item.items && Array.isArray(item.items)) {
+      result.push(...item.items);
+    } else if (item.menu_items && Array.isArray(item.menu_items)) {
+      result.push(...item.menu_items);
+    } else if (item.id && item.name) {
+      result.push(item);
+    }
+  }
+
+  return result;
+}
+
+function addIngredientRow(selectedId = "", quantity = "") {
+  const row = document.createElement("div");
+  row.className = "ingredient-row";
+
+  const select = document.createElement("select");
+  select.innerHTML = '<option value="">Select ingredient</option>';
+
+  for (const ingredient of ingredients) {
+    const option = document.createElement("option");
+    option.value = ingredient.id;
+    option.textContent = `${ingredient.name} (${ingredient.unit})`;
+    select.appendChild(option);
+  }
+
+  select.value = selectedId;
+
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = "0.001";
+  input.step = "0.001";
+  input.placeholder = "Quantity";
+  input.value = quantity;
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "danger";
+  remove.textContent = "Remove";
+  remove.onclick = () => row.remove();
+
+  const selectWrap = document.createElement("div");
+  selectWrap.appendChild(select);
+
+  const inputWrap = document.createElement("div");
+  inputWrap.appendChild(input);
+
+  row.append(selectWrap, inputWrap, remove);
+  ingredientRows.appendChild(row);
+}
+
+function openEditor(menuId, recipe = null) {
+  if (!ingredients.length) {
+    showMessage("Add ingredients before creating recipes.", "error");
+    return;
+  }
+
+  editingMenuId = menuId;
+  menuSelect.innerHTML = "";
+
+  for (const item of flattenMenus()) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.name;
+    menuSelect.appendChild(option);
+  }
+
+  menuSelect.value = String(menuId);
+  menuSelect.disabled = true;
+
+  ingredientRows.innerHTML = "";
+
+  if (recipe && recipe.ingredients.length) {
+    for (const line of recipe.ingredients) {
+      addIngredientRow(line.ingredientId, line.quantity);
+    }
+  } else {
+    addIngredientRow();
+  }
+
+  document.getElementById("formTitle").textContent =
+    recipe ? "Update Recipe (New Version)" : "Create Recipe";
+
+  editor.hidden = false;
+  editor.scrollIntoView({ behavior: "smooth" });
+}
+
+function closeEditor() {
+  editor.hidden = true;
+  editingMenuId = null;
+  menuSelect.disabled = false;
+  ingredientRows.innerHTML = "";
+}
+
+async function saveRecipe() {
+  try {
+    const rows = [...ingredientRows.querySelectorAll(".ingredient-row")];
+
+    const lines = rows.map(row => ({
+      ingredientId: row.querySelector("select").value,
+      quantity: row.querySelector("input").value
+    }));
+
+    if (!lines.length || lines.some(x => !x.ingredientId || !x.quantity)) {
+      throw new Error("Complete every ingredient and quantity.");
+    }
+
+    const ids = lines.map(x => x.ingredientId);
+    if (new Set(ids).size !== ids.length) {
+      throw new Error("Each ingredient can only be listed once.");
+    }
+
+    const isUpdate = document.getElementById("formTitle")
+      .textContent.startsWith("Update");
+
+    const method = isUpdate ? "PUT" : "POST";
+
+    await api(`/api/recipes/menu-items/${editingMenuId}`, {
+      method,
+      body: JSON.stringify({ ingredients: lines })
+    });
+
+    showMessage("Recipe saved successfully.");
+    closeEditor();
+    await loadData();
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
+}
+
+function renderRecipes(recipes) {
+  recipeList.innerHTML = "";
+
+  if (!recipes.length) {
+    recipeList.textContent = "No menu items found.";
+    return;
+  }
+
+  for (const recipe of recipes) {
+    const card = document.createElement("div");
+    card.className = "recipe";
+
+    const heading = document.createElement("h3");
+    heading.textContent = recipe.menu_item_name;
+
+    const details = document.createElement("p");
+    details.className = "muted";
+
+    if (recipe.recipe_id) {
+      details.textContent = `Version ${recipe.version}: ` +
+        recipe.ingredients.map(x =>
+          `${x.quantity} ${x.unit} ${x.ingredientName}`
+        ).join(", ");
+    } else {
+      details.textContent = "No recipe configured.";
+    }
+
+    card.append(heading, details);
+
+    if (!editor.hidden) {
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const edit = document.createElement("button");
+      edit.textContent = recipe.recipe_id ? "Update Recipe" : "Create Recipe";
+      edit.onclick = () => openEditor(
+        recipe.menu_item_id,
+        recipe.recipe_id ? recipe : null
+      );
+
+      actions.appendChild(edit);
+
+      if (recipe.recipe_id) {
+        const history = document.createElement("button");
+        history.className = "secondary";
+        history.textContent = "View History";
+        history.onclick = () => viewHistory(recipe.menu_item_id);
+        actions.appendChild(history);
+
+        const deactivate = document.createElement("button");
+        deactivate.className = "danger";
+        deactivate.textContent = "Deactivate";
+        deactivate.onclick = () => deactivateRecipe(recipe.menu_item_id);
+        actions.appendChild(deactivate);
+      }
+
+      card.appendChild(actions);
+    }
+
+    recipeList.appendChild(card);
+  }
+}
+
+async function viewHistory(menuId) {
+  try {
+    const data = await api(`/api/recipes/menu-items/${menuId}/history`);
+
+    const history = data.history.map(item =>
+      `Version ${item.version} (${item.is_active ? "Active" : "Inactive"})\n` +
+      item.ingredients.map(x =>
+        `- ${x.quantity} ${x.unit} ${x.ingredientName}`
+      ).join("\n")
+    ).join("\n\n");
+
+    alert(history || "No recipe history.");
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
+}
+
+async function deactivateRecipe(menuId) {
+  if (!confirm("Deactivate this recipe? Its history will be retained.")) return;
+
+  try {
+    await api(`/api/recipes/menu-items/${menuId}`, {
+      method: "DELETE"
+    });
+
+    showMessage("Recipe deactivated.");
+    await loadData();
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
+}
+
+document.getElementById("addIngredient").onclick = () => addIngredientRow();
+document.getElementById("saveRecipe").onclick = saveRecipe;
+document.getElementById("cancelEdit").onclick = closeEditor;
+
+loadData();
+</script>
+</body>
+</html>
