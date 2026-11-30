@@ -144,10 +144,6 @@ async function checkUser() {
   isOwner = data.user.role === "owner";
   editor.hidden = true;
 }
-  if (data.user.role !== "owner") {
-    editor.hidden = true;
-  }
-}
 
 async function loadData() {
   try {
