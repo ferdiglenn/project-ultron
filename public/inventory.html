@@ -5,53 +5,211 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Merchant | Inventory Management</title>
+
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; font-family: Arial, sans-serif; background: #f5f5f5; color: #222; }
-    main { max-width: 1000px; margin: auto; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    main { max-width: 1100px; margin: auto; }
+
     h1 { margin-bottom: 6px; }
+    h2 { margin-top: 0; }
     .subtitle, .muted { color: #666; }
     .subtitle { margin-top: 0; }
-    section { background: #fff; padding: 20px; margin-top: 20px; border: 1px solid #ddd; border-radius: 8px; }
-    label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: bold; }
-    input, select, textarea, button { width: 100%; padding: 11px; font: inherit; border: 1px solid #ccc; border-radius: 5px; }
+
+    section {
+      background: #fff;
+      padding: 20px;
+      margin-top: 20px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      padding: 11px;
+      font: inherit;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
     textarea { resize: vertical; }
-    button { margin-top: 12px; background: #222; color: #fff; border: none; cursor: pointer; }
+
+    button {
+      margin-top: 12px;
+      background: #222;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+
     button:hover { background: #444; }
     button:disabled { opacity: .6; cursor: not-allowed; }
-    .item { padding: 14px 0; border-bottom: 1px solid #eee; }
+
+    .secondary-button {
+      background: #555;
+    }
+
+    .secondary-button:hover {
+      background: #333;
+    }
+
+    .item {
+      padding: 14px 0;
+      border-bottom: 1px solid #eee;
+    }
+
     .item:last-child { border-bottom: 0; }
     .item strong { display: block; }
+
     .warning { color: #a15c00; font-weight: bold; }
+    .danger { color: #a12622; font-weight: bold; }
     .good { color: #28643b; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 15px 0;
+    }
+
+    .summary-card {
+      padding: 15px;
+      background: #f7f7f7;
+      border: 1px solid #e5e5e5;
+      border-radius: 6px;
+    }
+
+    .summary-card strong {
+      display: block;
+      font-size: 24px;
+      margin-top: 6px;
+    }
+
+    .summary-card span {
+      color: #666;
+      font-size: 13px;
+    }
+
     .hidden { display: none; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 650px; }
-    th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; font-size: 14px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+    }
+
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 14px;
+    }
+
     th { background: #f7f7f7; }
-    #message { margin-top: 14px; font-size: 14px; }
-    .notice { padding: 12px; background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 5px; font-size: 14px; }
+
+    #message, #spoilageMessage {
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    .notice {
+      padding: 12px;
+      background: #f7f7f7;
+      border: 1px solid #e5e5e5;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+
+    .section-description {
+      color: #666;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
     @media (max-width: 650px) {
       body { padding: 14px; }
       section { padding: 15px; }
-      .grid { grid-template-columns: 1fr; }
+      .grid, .summary-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
+
 <body>
 <main>
   <h1>Inventory Management</h1>
-  <p class="subtitle">Monitor ingredient stock and record inventory movements.</p>
-  <p class="notice">Prototype demonstration data. Opening stock should be recorded once for each ingredient. All recorded movements are retained in the inventory history.</p>
+  <p class="subtitle">
+    Monitor ingredient stock, batches, expiration dates, and inventory movements.
+  </p>
 
+  <p class="notice">
+    Prototype demonstration data. Opening stock should be recorded once for each
+    ingredient. All recorded movements and spoilage deductions are retained in
+    the inventory history.
+  </p>
+
+  <!-- CURRENT INVENTORY -->
   <section>
     <h2>Current Inventory</h2>
     <div id="inventory">Loading inventory...</div>
   </section>
 
+  <!-- EXPIRATION SUMMARY -->
+  <section>
+    <h2>Expiration Monitoring</h2>
+    <p class="section-description">
+      Monitor expired ingredient batches and batches approaching their expiration dates.
+    </p>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span>Expired batches</span>
+        <strong id="expiredBatches">—</strong>
+      </div>
+
+      <div class="summary-card">
+        <span>Expired quantity</span>
+        <strong id="expiredQuantity">—</strong>
+      </div>
+
+      <div class="summary-card">
+        <span>Expiring within 7 days</span>
+        <strong id="expiringSoon">—</strong>
+      </div>
+    </div>
+
+    <button id="processButton" type="button">
+      Process Expired Batches
+    </button>
+
+    <p id="spoilageMessage" role="status"></p>
+  </section>
+
+  <!-- INVENTORY MOVEMENT FORM -->
   <section id="movementSection">
     <h2>Record Inventory Movement</h2>
+
     <form id="movementForm">
       <label for="ingredientId">Ingredient</label>
       <select id="ingredientId" required>
@@ -70,8 +228,16 @@
       <div class="grid">
         <div>
           <label for="quantity">Quantity</label>
-          <input id="quantity" type="number" min="0.001" max="999999999" step="0.001" required>
+          <input
+            id="quantity"
+            type="number"
+            min="0.001"
+            max="999999999"
+            step="0.001"
+            required
+          >
         </div>
+
         <div id="directionField" class="hidden">
           <label for="direction">Adjustment direction</label>
           <select id="direction">
@@ -81,22 +247,67 @@
         </div>
       </div>
 
-      <div id="costField" class="hidden">
-        <label for="unitCost">Purchase unit cost (₱)</label>
-        <input id="unitCost" type="number" min="0" max="999999999" step="0.01">
+      <div id="purchaseFields" class="hidden">
+        <div class="grid">
+          <div>
+            <label for="unitCost">Purchase unit cost (₱)</label>
+            <input
+              id="unitCost"
+              type="number"
+              min="0"
+              max="999999999"
+              step="0.01"
+            >
+          </div>
+
+          <div>
+            <label for="expirationDate">Expiration date (optional)</label>
+            <input id="expirationDate" type="date">
+          </div>
+        </div>
+
+        <p class="section-description">
+          Each purchase creates a separate inventory batch. If the ingredient
+          has no expiration date, leave this field empty.
+        </p>
       </div>
 
       <label for="reason">Reason (optional)</label>
-      <input id="reason" type="text" maxlength="500" placeholder="e.g. Initial prototype stock">
+      <input
+        id="reason"
+        type="text"
+        maxlength="500"
+        placeholder="e.g. Prototype inventory purchase"
+      >
 
       <label for="notes">Notes (optional)</label>
-      <textarea id="notes" rows="3" maxlength="1000" placeholder="Additional details"></textarea>
+      <textarea
+        id="notes"
+        rows="3"
+        maxlength="1000"
+        placeholder="Additional details"
+      ></textarea>
 
-      <button id="submitButton" type="submit">Record Movement</button>
+      <button id="submitButton" type="submit">
+        Record Movement
+      </button>
     </form>
+
     <p id="message" role="status"></p>
   </section>
 
+  <!-- BATCH HISTORY -->
+  <section>
+    <h2>Ingredient Batch History</h2>
+    <p class="section-description">
+      Each purchase is tracked separately. Remaining quantities are updated
+      when ingredients are consumed or spoiled.
+    </p>
+
+    <div id="batches">Loading ingredient batches...</div>
+  </section>
+
+  <!-- MOVEMENT HISTORY -->
   <section>
     <h2>Inventory Movement History</h2>
     <div id="movements">Loading movement history...</div>
@@ -105,6 +316,7 @@
 
 <script>
   const message = document.getElementById("message");
+  const spoilageMessage = document.getElementById("spoilageMessage");
   const typeSelect = document.getElementById("movementType");
 
   async function api(url, options = {}) {
@@ -117,7 +329,13 @@
       }
     });
 
-    const data = await response.json();
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("The server returned an invalid response.");
+    }
 
     if (!response.ok) {
       throw new Error(data.message || "Something went wrong.");
@@ -131,10 +349,15 @@
     message.style.color = isError ? "#a12622" : "#28643b";
   }
 
+  function showSpoilageMessage(text, isError = false) {
+    spoilageMessage.textContent = text;
+    spoilageMessage.style.color = isError ? "#a12622" : "#28643b";
+  }
+
   function updateFields() {
     const type = typeSelect.value;
 
-    document.getElementById("costField")
+    document.getElementById("purchaseFields")
       .classList.toggle("hidden", type !== "purchase");
 
     document.getElementById("directionField")
@@ -149,6 +372,36 @@
     row.appendChild(cell);
   }
 
+  function createTable(headers) {
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const header = document.createElement("tr");
+
+    headers.forEach(label => {
+      const th = document.createElement("th");
+      th.textContent = label;
+      header.appendChild(th);
+    });
+
+    thead.appendChild(header);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    table.appendChild(tbody);
+
+    return { table, tbody };
+  }
+
+  function formatDate(value) {
+    if (!value) return "No expiration date";
+
+    const date = new Date(value + "T00:00:00");
+
+    if (Number.isNaN(date.getTime())) return value;
+
+    return date.toLocaleDateString();
+  }
+
   async function loadInventory() {
     const data = await api("/api/inventory");
     const container = document.getElementById("inventory");
@@ -158,7 +411,9 @@
     select.replaceChildren();
 
     if (!data.inventory.length) {
-      container.textContent = "No ingredients found. Add ingredients in Ingredient Management first.";
+      container.textContent =
+        "No ingredients found. Add ingredients in Ingredient Management first.";
+
       select.add(new Option("No ingredients available", ""));
       document.getElementById("submitButton").disabled = true;
       return;
@@ -168,7 +423,9 @@
     select.add(new Option("Choose an ingredient", ""));
 
     data.inventory.forEach(item => {
-      select.add(new Option(item.name + " (" + item.unit + ")", item.id));
+      select.add(
+        new Option(item.name + " (" + item.unit + ")", item.id)
+      );
 
       const div = document.createElement("div");
       div.className = "item";
@@ -179,8 +436,12 @@
       const details = document.createElement("p");
       details.className = "muted";
       details.textContent =
-        "Current stock: " + Number(item.current_stock).toFixed(3) + " " + item.unit +
-        " · Minimum: " + Number(item.minimum_stock).toFixed(3) + " " + item.unit;
+        "Current stock: " +
+        Number(item.current_stock).toFixed(3) +
+        " " + item.unit +
+        " · Minimum: " +
+        Number(item.minimum_stock).toFixed(3) +
+        " " + item.unit;
 
       const status = document.createElement("p");
       status.className = item.needs_restock ? "warning" : "good";
@@ -191,6 +452,120 @@
       div.append(name, details, status);
       container.appendChild(div);
     });
+  }
+
+  async function loadSpoilageStatus() {
+    const data = await api("/api/spoilage");
+    const spoilage = data.spoilage;
+
+    document.getElementById("expiredBatches").textContent =
+      spoilage.expired_batches;
+
+    document.getElementById("expiredQuantity").textContent =
+      Number(spoilage.expired_quantity).toFixed(3);
+
+    document.getElementById("expiringSoon").textContent =
+      spoilage.expiring_soon_batches;
+  }
+
+  async function loadBatches() {
+    const data = await api("/api/inventory/batches");
+    const container = document.getElementById("batches");
+
+    container.replaceChildren();
+
+    if (!data.batches.length) {
+      container.textContent = "No ingredient batches recorded yet.";
+      return;
+    }
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-wrap";
+
+    const { table, tbody } = createTable([
+      "Batch ID",
+      "Ingredient",
+      "Received quantity",
+      "Remaining quantity",
+      "Unit cost",
+      "Received",
+      "Expiration",
+      "Status"
+    ]);
+
+    data.batches.forEach(batch => {
+      const row = document.createElement("tr");
+
+      addCell(row, batch.id);
+      addCell(row, batch.ingredient_name);
+      addCell(
+        row,
+        Number(batch.received_quantity).toFixed(3) +
+        " " + batch.unit
+      );
+      addCell(
+        row,
+        Number(batch.remaining_quantity).toFixed(3) +
+        " " + batch.unit
+      );
+
+      addCell(
+        row,
+        batch.unit_cost == null
+          ? "—"
+          : "₱" + Number(batch.unit_cost).toFixed(2)
+      );
+
+      addCell(
+        row,
+        batch.received_at
+          ? new Date(batch.received_at).toLocaleDateString()
+          : "—"
+      );
+
+      addCell(row, formatDate(batch.expiration_date));
+
+      const statusCell = document.createElement("td");
+      const status = document.createElement("span");
+
+      if (Number(batch.remaining_quantity) <= 0) {
+        status.textContent = "Depleted";
+        status.className = "muted";
+      } else if (batch.is_expired) {
+        status.textContent = "Expired — needs processing";
+        status.className = "danger";
+      } else if (batch.expiration_date) {
+        const expiry = new Date(
+          batch.expiration_date + "T00:00:00"
+        );
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const daysLeft = Math.ceil(
+          (expiry - today) / 86400000
+        );
+
+        if (daysLeft <= 7) {
+          status.textContent = "Expiring soon";
+          status.className = "warning";
+        } else {
+          status.textContent = "Active";
+          status.className = "good";
+        }
+      } else {
+        status.textContent = "No expiration date";
+        status.className = "muted";
+      }
+
+      statusCell.appendChild(status);
+      row.appendChild(statusCell);
+
+      tbody.appendChild(row);
+    });
+
+    wrapper.appendChild(table);
+    container.appendChild(wrapper);
   }
 
   async function loadMovements() {
@@ -207,41 +582,51 @@
     const wrapper = document.createElement("div");
     wrapper.className = "table-wrap";
 
-    const table = document.createElement("table");
-    const thead = document.createElement("thead");
-    const header = document.createElement("tr");
-
-    ["Date", "Ingredient", "Movement", "Direction", "Quantity", "Recorded by"]
-      .forEach(label => {
-        const th = document.createElement("th");
-        th.textContent = label;
-        header.appendChild(th);
-      });
-
-    thead.appendChild(header);
-    table.appendChild(thead);
-
-    const tbody = document.createElement("tbody");
+    const { table, tbody } = createTable([
+      "Date",
+      "Ingredient",
+      "Movement",
+      "Direction",
+      "Quantity",
+      "Recorded by"
+    ]);
 
     data.movements.forEach(movement => {
       const row = document.createElement("tr");
-      const date = movement.created_at
-        ? new Date(movement.created_at).toLocaleString()
-        : "—";
 
-      addCell(row, date);
+      addCell(
+        row,
+        movement.created_at
+          ? new Date(movement.created_at).toLocaleString()
+          : "—"
+      );
+
       addCell(row, movement.ingredient_name);
       addCell(row, movement.movement_type.replaceAll("_", " "));
       addCell(row, movement.direction);
-      addCell(row, Number(movement.quantity).toFixed(3) + " " + movement.unit);
+
+      addCell(
+        row,
+        Number(movement.quantity).toFixed(3) +
+        " " + movement.unit
+      );
+
       addCell(row, movement.recorded_by_name || "—");
 
       tbody.appendChild(row);
     });
 
-    table.appendChild(tbody);
     wrapper.appendChild(table);
     container.appendChild(wrapper);
+  }
+
+  async function refreshInventoryData() {
+    await Promise.all([
+      loadInventory(),
+      loadSpoilageStatus(),
+      loadBatches(),
+      loadMovements()
+    ]);
   }
 
   typeSelect.addEventListener("change", updateFields);
@@ -261,11 +646,20 @@
       };
 
       if (type === "adjustment") {
-        payload.direction = document.getElementById("direction").value;
+        payload.direction =
+          document.getElementById("direction").value;
       }
 
       if (type === "purchase") {
-        payload.unitCost = document.getElementById("unitCost").value;
+        payload.unitCost =
+          document.getElementById("unitCost").value;
+
+        const expirationDate =
+          document.getElementById("expirationDate").value;
+
+        if (expirationDate) {
+          payload.expirationDate = expirationDate;
+        }
       }
 
       const button = document.getElementById("submitButton");
@@ -278,17 +672,54 @@
         });
 
         showMessage(
-          result.message + " New stock: " +
-          Number(result.newStock).toFixed(3) + "."
+          result.message +
+          " New stock: " +
+          Number(result.newStock).toFixed(3) +
+          "."
         );
 
         event.target.reset();
         updateFields();
 
-        await loadInventory();
-        await loadMovements();
+        await refreshInventoryData();
       } catch (error) {
         showMessage(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+  document.getElementById("processButton")
+    .addEventListener("click", async () => {
+      const button = document.getElementById("processButton");
+
+      const confirmed = window.confirm(
+        "Process all expired ingredient batches? Their remaining quantities will be deducted from inventory and recorded as spoilage."
+      );
+
+      if (!confirmed) return;
+
+      button.disabled = true;
+      showSpoilageMessage("Processing expired batches...");
+
+      try {
+        const result = await api("/api/spoilage/process", {
+          method: "POST",
+          body: JSON.stringify({})
+        });
+
+        showSpoilageMessage(
+          result.message +
+          " Processed batches: " +
+          result.processed_batches +
+          ". Total spoiled quantity: " +
+          Number(result.spoiled_quantity).toFixed(3) +
+          "."
+        );
+
+        await refreshInventoryData();
+      } catch (error) {
+        showSpoilageMessage(error.message, true);
       } finally {
         button.disabled = false;
       }
@@ -298,29 +729,41 @@
     try {
       const userData = await api("/api/auth/me");
 
-      if (!userData.user ||
-          !["owner", "employee"].includes(userData.user.role)) {
-        throw new Error("You do not have permission to view inventory.");
+      if (
+        !userData.user ||
+        !["owner", "employee"].includes(userData.user.role)
+      ) {
+        throw new Error(
+          "You do not have permission to view inventory."
+        );
       }
 
       if (userData.user.role !== "owner") {
-        typeSelect.querySelector('option[value="opening_stock"]').disabled = true;
-        typeSelect.querySelector('option[value="adjustment"]').disabled = true;
+        typeSelect.querySelector(
+          'option[value="opening_stock"]'
+        ).disabled = true;
+
+        typeSelect.querySelector(
+          'option[value="adjustment"]'
+        ).disabled = true;
       }
 
       updateFields();
-      await loadInventory();
-      await loadMovements();
+      await refreshInventoryData();
 
     } catch (error) {
       document.body.innerHTML = "";
 
       const main = document.createElement("main");
       const heading = document.createElement("h1");
-      heading.textContent = "Unable to load Inventory Management";
+
+      heading.textContent =
+        "Unable to load Inventory Management";
 
       const paragraph = document.createElement("p");
-      paragraph.textContent = error.message + " Please sign in and try again.";
+
+      paragraph.textContent =
+        error.message + " Please sign in and try again.";
 
       main.append(heading, paragraph);
       document.body.appendChild(main);
