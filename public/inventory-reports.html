@@ -1,0 +1,822 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Inventory Reports</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      font-family: Arial, sans-serif;
+      color: #222;
+      background: #f5f6f8;
+    }
+
+    body { margin: 0; padding: 24px; }
+    main { max-width: 1250px; margin: auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    h1 { font-size: 27px; margin: 0 0 6px; }
+    h2 { font-size: 18px; margin: 0 0 16px; }
+    p { margin: 0; }
+
+    .muted { color: #6b7280; font-size: 13px; }
+
+    .navigation {
+      display: flex;
+      gap: 13px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    a { color: #333; }
+
+    .notice {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #78716c;
+      padding: 13px 15px;
+      border-radius: 7px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: #57534e;
+    }
+
+    .panel {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 11px;
+      padding: 20px;
+      margin-bottom: 18px;
+      min-width: 0;
+    }
+
+    .filters {
+      display: flex;
+      align-items: end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .field { min-width: 150px; }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+
+    select, input {
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      background: white;
+      font: inherit;
+      width: 100%;
+    }
+
+    button {
+      padding: 11px 16px;
+      border: none;
+      border-radius: 7px;
+      background: #292524;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: .5; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .summary-card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 18px;
+      min-width: 0;
+    }
+
+    .summary-label {
+      color: #6b7280;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .summary-value {
+      font-size: 25px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .summary-note {
+      color: #6b7280;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .two-column {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 500px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid #eee;
+      white-space: nowrap;
+    }
+
+    th {
+      color: #6b7280;
+      font-weight: 600;
+      background: #fafafa;
+    }
+
+    td:last-child, th:last-child { text-align: right; }
+
+    .status {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .status.good {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.low {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .status.neutral {
+      background: #f3f4f6;
+      color: #57534e;
+    }
+
+    .stock-bar {
+      height: 7px;
+      width: 100px;
+      background: #eee;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .stock-fill {
+      height: 100%;
+      background: #57534e;
+      border-radius: 10px;
+    }
+
+    .message {
+      display: none;
+      padding: 13px;
+      border-radius: 7px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    .message.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .empty {
+      color: #6b7280;
+      padding: 18px 10px;
+      text-align: center;
+    }
+
+    .loading {
+      color: #6b7280;
+      padding: 20px 0;
+      font-size: 13px;
+    }
+
+    .movement-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .movement-item {
+      padding: 15px;
+      background: #fafafa;
+      border: 1px solid #eee;
+      border-radius: 8px;
+    }
+
+    .movement-item span {
+      display: block;
+      color: #6b7280;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .movement-item strong { font-size: 19px; }
+
+    @media (max-width: 850px) {
+      .summary-grid { grid-template-columns: repeat(2, 1fr); }
+      .two-column { grid-template-columns: 1fr; }
+      .movement-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 500px) {
+      body { padding: 13px; }
+      .panel { padding: 15px; }
+      .summary-card { padding: 14px; }
+      .summary-value { font-size: 21px; }
+      h1 { font-size: 23px; }
+      .movement-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+
+  <header>
+    <div>
+      <h1>Inventory Reports</h1>
+      <p class="muted">Stock levels, ingredient consumption, and inventory movements.</p>
+    </div>
+
+    <nav class="navigation">
+      <a href="inventory.html">Inventory</a>
+      <a href="sales-reports.html">Sales Reports</a>
+      <a href="orders.html">Orders</a>
+      <a href="payments.html">Payments</a>
+      <a href="/">Home</a>
+    </nav>
+  </header>
+
+  <div class="notice">
+    Prototype demonstration: inventory figures use sample ingredients,
+    quantities, costs, and transactions. They are not verified Merchant records.
+  </div>
+
+  <div id="message" class="message" role="alert"></div>
+
+  <section class="panel">
+    <h2>Report Filters</h2>
+
+    <div class="filters">
+      <div class="field">
+        <label for="period">Reporting Period</label>
+        <select id="period">
+          <option value="day">Daily</option>
+          <option value="week">Weekly</option>
+          <option value="month">Monthly</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="reportDate">Select Date</label>
+        <input type="date" id="reportDate">
+      </div>
+
+      <button id="applyButton" type="button">
+        Generate Report
+      </button>
+    </div>
+
+    <p class="muted" id="dateRange" style="margin-top:13px">
+      Select a reporting period.
+    </p>
+  </section>
+
+  <div class="summary-grid">
+    <section class="summary-card">
+      <div class="summary-label">Total Ingredients</div>
+      <div class="summary-value" id="totalIngredients">0</div>
+      <div class="summary-note">Currently registered</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Low Stock Ingredients</div>
+      <div class="summary-value" id="lowStock">0</div>
+      <div class="summary-note">Requiring replenishment</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Purchase Cost</div>
+      <div class="summary-value" id="purchaseCost">₱0.00</div>
+      <div class="summary-note">Recorded purchases in period</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Total Movements</div>
+      <div class="summary-value" id="totalMovements">0</div>
+      <div class="summary-note">All recorded movement types</div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Inventory Movement Summary</h2>
+    <p class="muted" style="margin-bottom:16px">
+      Recorded quantities during the selected reporting period.
+    </p>
+
+    <div class="movement-grid">
+      <div class="movement-item">
+        <span>Purchased Quantity</span>
+        <strong id="purchasedQuantity">0</strong>
+      </div>
+
+      <div class="movement-item">
+        <span>Ingredient Usage</span>
+        <strong id="usedQuantity">0</strong>
+      </div>
+
+      <div class="movement-item">
+        <span>Spoiled Quantity</span>
+        <strong id="spoiledQuantity">0</strong>
+      </div>
+
+      <div class="movement-item">
+        <span>Adjustments</span>
+        <strong id="adjustmentCount">0</strong>
+      </div>
+    </div>
+
+    <p class="muted" style="margin-top:14px">
+      Quantities may use different units (kg, liters, pieces).
+      They should not be interpreted as one combined physical measurement.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Current Stock Levels</h2>
+    <p class="muted" style="margin-bottom:15px">
+      Live stock balances compared with each ingredient's minimum stock level.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ingredient</th>
+            <th>Current Stock</th>
+            <th>Minimum Stock</th>
+            <th>Stock Level</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="stockTable">
+          <tr><td colspan="5" class="empty">Loading stock...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="two-column">
+    <section class="panel">
+      <h2>Ingredient Movement Breakdown</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ingredient</th>
+              <th>Purchased</th>
+              <th>Used</th>
+              <th>Spoiled</th>
+            </tr>
+          </thead>
+          <tbody id="ingredientTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Movement Counts</h2>
+
+      <div class="status-row">
+        <span>Purchases</span>
+        <strong id="purchaseMovements">0</strong>
+      </div>
+
+      <div class="status-row">
+        <span>Ingredient Usage</span>
+        <strong id="usageMovements">0</strong>
+      </div>
+
+      <div class="status-row">
+        <span>Spoilage</span>
+        <strong id="spoilageMovements">0</strong>
+      </div>
+
+      <div class="status-row">
+        <span>Opening Stock</span>
+        <strong id="openingMovements">0</strong>
+      </div>
+
+      <div class="status-row">
+        <span>Adjustments</span>
+        <strong id="adjustmentMovements">0</strong>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Low Stock Alerts</h2>
+    <p class="muted" style="margin-bottom:14px">
+      Ingredients whose current stock is at or below their minimum level.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ingredient</th>
+            <th>Current Stock</th>
+            <th>Minimum Stock</th>
+            <th>Shortage</th>
+          </tr>
+        </thead>
+        <tbody id="lowStockTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Inventory Movement History</h2>
+    <p class="muted" style="margin-bottom:15px">
+      Detailed record of purchases, usage, spoilage, adjustments, and opening stock.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date and Time</th>
+            <th>Ingredient</th>
+            <th>Movement Type</th>
+            <th>Direction</th>
+            <th>Quantity</th>
+            <th>Unit Cost</th>
+            <th>Recorded By</th>
+            <th>Reason / Notes</th>
+          </tr>
+        </thead>
+        <tbody id="historyTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="muted" style="text-align:center;margin:25px 0">
+    Project Ultron · Merchant Sales and Inventory Management System
+  </p>
+
+</main>
+
+<script>
+  const API = "/api";
+
+  const peso = value => "₱" + Number(value || 0).toLocaleString("en-PH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  const quantity = value => Number(value || 0).toLocaleString("en-PH", {
+    maximumFractionDigits: 3
+  });
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  function showMessage(message) {
+    const box = document.getElementById("message");
+    box.textContent = message;
+    box.className = "message error";
+  }
+
+  function clearMessage() {
+    const box = document.getElementById("message");
+    box.textContent = "";
+    box.className = "message";
+  }
+
+  async function api(url) {
+    const response = await fetch(API + url, {
+      credentials: "same-origin"
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401) {
+      window.location.href = "/";
+      throw new Error("Please sign in again.");
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to load inventory report.");
+    }
+
+    return data;
+  }
+
+  function dateString(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "—";
+
+    return new Date(value).toLocaleString("en-PH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit"
+    });
+  }
+
+  function formatDate(value) {
+    return new Date(value + "T00:00:00").toLocaleDateString("en-PH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric"
+    });
+  }
+
+  function renderSummary(data) {
+    const stock = data.stock;
+    const summary = data.summary;
+
+    document.getElementById("totalIngredients").textContent =
+      stock.total_ingredients;
+
+    document.getElementById("lowStock").textContent =
+      stock.low_stock_count;
+
+    document.getElementById("purchaseCost").textContent =
+      peso(summary.purchase_cost);
+
+    document.getElementById("totalMovements").textContent =
+      summary.total_movements;
+
+    document.getElementById("purchasedQuantity").textContent =
+      quantity(summary.purchased_quantity);
+
+    document.getElementById("usedQuantity").textContent =
+      quantity(summary.used_quantity);
+
+    document.getElementById("spoiledQuantity").textContent =
+      quantity(summary.spoiled_quantity);
+
+    document.getElementById("adjustmentCount").textContent =
+      summary.adjustment_movements;
+
+    document.getElementById("purchaseMovements").textContent =
+      summary.purchase_movements;
+
+    document.getElementById("usageMovements").textContent =
+      summary.usage_movements;
+
+    document.getElementById("spoilageMovements").textContent =
+      summary.spoilage_movements;
+
+    document.getElementById("openingMovements").textContent =
+      summary.opening_stock_movements;
+
+    document.getElementById("adjustmentMovements").textContent =
+      summary.adjustment_movements;
+  }
+
+  function renderStock(data) {
+    const items = data.stock.ingredients || [];
+    const tbody = document.getElementById("stockTable");
+
+    if (!items.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="5" class="empty">No ingredients found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = items.map(item => {
+      const current = Number(item.current_stock);
+      const minimum = Number(item.minimum_stock);
+      const ratio = minimum > 0 ? current / minimum : 1;
+      const barWidth = Math.min(100, ratio * 50);
+      const low = item.needs_restock;
+
+      return `
+        <tr>
+          <td><strong>${escapeHTML(item.name)}</strong></td>
+          <td>${quantity(current)} ${escapeHTML(item.unit)}</td>
+          <td>${quantity(minimum)} ${escapeHTML(item.unit)}</td>
+          <td>
+            ${current >= minimum ? "At or above minimum" : "Below minimum"}
+            <div class="stock-bar">
+              <div class="stock-fill" style="width:${barWidth}%"></div>
+            </div>
+          </td>
+          <td>
+            <span class="status ${low ? "low" : "good"}">
+              ${low ? "Restock" : "Sufficient"}
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderIngredientMovements(data) {
+    const items = data.ingredientMovements || [];
+    const tbody = document.getElementById("ingredientTable");
+
+    if (!items.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="4" class="empty">No ingredient movements.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = items.map(item => `
+      <tr>
+        <td><strong>${escapeHTML(item.ingredient_name)}</strong></td>
+        <td>${quantity(item.purchased_quantity)} ${escapeHTML(item.unit)}</td>
+        <td>${quantity(item.used_quantity)} ${escapeHTML(item.unit)}</td>
+        <td>${quantity(item.spoiled_quantity)} ${escapeHTML(item.unit)}</td>
+      </tr>
+    `).join("");
+  }
+
+  function renderLowStock(data) {
+    const items = data.stock.low_stock_ingredients || [];
+    const tbody = document.getElementById("lowStockTable");
+
+    if (!items.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="4" class="empty">No ingredients currently require replenishment.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = items.map(item => {
+      const shortage = Math.max(
+        0,
+        Number(item.minimum_stock) - Number(item.current_stock)
+      );
+
+      return `
+        <tr>
+          <td><strong>${escapeHTML(item.name)}</strong></td>
+          <td>${quantity(item.current_stock)} ${escapeHTML(item.unit)}</td>
+          <td>${quantity(item.minimum_stock)} ${escapeHTML(item.unit)}</td>
+          <td>
+            <span class="status low">
+              ${quantity(shortage)} ${escapeHTML(item.unit)}
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderHistory(data) {
+    const items = data.movementHistory || [];
+    const tbody = document.getElementById("historyTable");
+
+    if (!items.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="8" class="empty">No movement history for this period.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = items.map(item => {
+      const type = String(item.movement_type || "")
+        .replaceAll("_", " ");
+
+      const direction = item.direction === "in" ? "IN" : "OUT";
+
+      const cost = item.unit_cost === null
+        ? "—"
+        : peso(item.unit_cost);
+
+      const details = [item.reason, item.notes]
+        .filter(Boolean)
+        .join(" · ");
+
+      return `
+        <tr>
+          <td>${formatDateTime(item.created_at)}</td>
+          <td>${escapeHTML(item.ingredient_name)}</td>
+          <td>${escapeHTML(type)}</td>
+          <td>
+            <span class="status ${direction === "IN" ? "good" : "neutral"}">
+              ${direction}
+            </span>
+          </td>
+          <td>${quantity(item.quantity)} ${escapeHTML(item.unit)}</td>
+          <td>${cost}</td>
+          <td>${escapeHTML(item.recorded_by_name || "—")}</td>
+          <td>${escapeHTML(details || "—")}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  async function loadReport() {
+    const button = document.getElementById("applyButton");
+    const period = document.getElementById("period").value;
+    const date = document.getElementById("reportDate").value;
+
+    if (!date) {
+      showMessage("Please select a reporting date.");
+      return;
+    }
+
+    clearMessage();
+    button.disabled = true;
+    button.textContent = "Loading...";
+
+    try {
+      const data = await api(
+        `/inventory-reports?period=${encodeURIComponent(period)}&date=${encodeURIComponent(date)}`
+      );
+
+      renderSummary(data);
+      renderStock(data);
+      renderIngredientMovements(data);
+      renderLowStock(data);
+      renderHistory(data);
+
+      const lastDate = new Date(data.endDate + "T00:00:00");
+      lastDate.setDate(lastDate.getDate() - 1);
+
+      document.getElementById("dateRange").textContent =
+        `Reporting range: ${formatDate(data.startDate)} – ${formatDate(dateString(lastDate))}`;
+
+    } catch (error) {
+      showMessage(error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Generate Report";
+    }
+  }
+
+  async function initialize() {
+    document.getElementById("reportDate").value =
+      dateString(new Date());
+
+    try {
+      await api("/auth/me");
+      await loadReport();
+    } catch (error) {
+      showMessage(error.message);
+    }
+  }
+
+  document.getElementById("applyButton")
+    .addEventListener("click", loadReport);
+
+  document.getElementById("period")
+    .addEventListener("change", loadReport);
+
+  initialize();
+</script>
+
+</body>
+</html>
