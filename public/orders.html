@@ -14,15 +14,8 @@
 
     * { box-sizing: border-box; }
 
-    body {
-      margin: 0;
-      padding: 24px;
-    }
-
-    main {
-      max-width: 1100px;
-      margin: auto;
-    }
+    body { margin: 0; padding: 24px; }
+    main { max-width: 1100px; margin: auto; }
 
     header {
       display: flex;
@@ -35,7 +28,6 @@
 
     h1 { margin: 0; font-size: 26px; }
     h2 { font-size: 19px; margin-top: 0; }
-
     .muted { color: #6b7280; font-size: 13px; }
 
     .panel {
@@ -82,16 +74,8 @@
       color: white;
     }
 
-    button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    button.secondary {
-      background: #e5e7eb;
-      color: #222;
-    }
-
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.secondary { background: #e5e7eb; color: #222; }
     button.danger { background: #b42318; }
 
     .menu-item {
@@ -226,8 +210,7 @@
 
     <div class="field" style="margin-top:18px">
       <label for="orderNotes">Order Notes / General Instructions</label>
-      <textarea id="orderNotes"
-        maxlength="1000"
+      <textarea id="orderNotes" maxlength="1000"
         placeholder="Optional instructions for this order"></textarea>
     </div>
 
@@ -235,14 +218,16 @@
       Total: ₱<span id="total">0.00</span>
     </div>
 
-    <button id="createButton" onclick="createOrder()">
+    <button id="createButton" type="button">
       Create Order
     </button>
   </section>
 
   <section class="panel">
     <h2>Order Records</h2>
-    <button class="secondary" onclick="loadOrders()">Refresh Orders</button>
+    <button class="secondary" id="refreshOrdersButton" type="button">
+      Refresh Orders
+    </button>
     <div id="orders" style="margin-top:16px">
       Loading orders...
     </div>
@@ -252,6 +237,7 @@
 <script>
   const API = "/api";
   let menuItems = [];
+  let isCreatingOrder = false;
 
   async function api(url, options = {}) {
     const response = await fetch(API + url, {
@@ -375,6 +361,8 @@
   });
 
   async function createOrder() {
+    if (isCreatingOrder) return;
+
     const button = document.getElementById("createButton");
     const items = [];
 
@@ -419,6 +407,7 @@
       items
     };
 
+    isCreatingOrder = true;
     button.disabled = true;
     button.textContent = "Creating Order...";
 
@@ -448,6 +437,7 @@
     } catch (error) {
       showMessage(error.message, "error");
     } finally {
+      isCreatingOrder = false;
       button.disabled = false;
       button.textContent = "Create Order";
     }
@@ -569,6 +559,15 @@
       showMessage(error.message, "error");
     }
   }
+
+  // Explicitly connect the buttons to their functions.
+  document
+    .getElementById("createButton")
+    .addEventListener("click", createOrder);
+
+  document
+    .getElementById("refreshOrdersButton")
+    .addEventListener("click", loadOrders);
 
   initialize();
 </script>
