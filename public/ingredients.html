@@ -1,0 +1,374 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Ingredient Management</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    main {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h1 { margin-bottom: 6px; }
+
+    .subtitle {
+      color: #666;
+      margin-top: 0;
+    }
+
+    section {
+      background: white;
+      padding: 20px;
+      margin-top: 20px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input, button {
+      width: 100%;
+      padding: 11px;
+      font: inherit;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
+    button {
+      margin-top: 12px;
+      background: #222;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover { background: #444; }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .item {
+      padding: 15px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .item:last-child { border-bottom: none; }
+
+    .item strong { display: block; }
+
+    .muted {
+      color: #777;
+      font-size: 14px;
+    }
+
+    .warning {
+      color: #a15c00;
+      font-weight: bold;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .actions button {
+      width: auto;
+      min-width: 100px;
+    }
+
+    .secondary {
+      background: #666;
+    }
+
+    #message {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 14px; }
+      section { padding: 15px; }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <h1>Ingredient Management</h1>
+  <p class="subtitle">
+    Manage Merchant's ingredients and monitor stock levels.
+  </p>
+
+  <section id="formSection">
+    <h2>Add Ingredient</h2>
+
+    <form id="ingredientForm">
+      <label for="ingredientName">Ingredient name</label>
+      <input
+        id="ingredientName"
+        type="text"
+        minlength="2"
+        maxlength="150"
+        placeholder="e.g. Rice"
+        required
+      >
+
+      <label for="ingredientUnit">Unit of measurement</label>
+      <input
+        id="ingredientUnit"
+        type="text"
+        maxlength="30"
+        placeholder="e.g. kg, grams, liters, pieces"
+        required
+      >
+
+      <label for="minimumStock">Minimum stock level</label>
+      <input
+        id="minimumStock"
+        type="number"
+        min="0"
+        max="999999999"
+        step="0.001"
+        value="0"
+        required
+      >
+
+      <button type="submit">Add Ingredient</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Ingredient List</h2>
+    <div id="ingredients">Loading ingredients...</div>
+  </section>
+
+  <p id="message" role="status"></p>
+</main>
+
+<script>
+  const message = document.getElementById("message");
+
+  let currentRole = null;
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  }
+
+  function showMessage(text) {
+    message.textContent = text;
+  }
+
+  async function checkUser() {
+    const data = await api("/api/auth/me");
+
+    currentRole = data.user.role;
+
+    if (currentRole !== "owner" && currentRole !== "employee") {
+      throw new Error("You do not have permission to view ingredients.");
+    }
+
+    if (currentRole !== "owner") {
+      document.getElementById("formSection").remove();
+    }
+  }
+
+  async function loadIngredients() {
+    const data = await api("/api/ingredients");
+
+    const container = document.getElementById("ingredients");
+    container.replaceChildren();
+
+    if (!data.ingredients.length) {
+      container.textContent = "No ingredients have been added yet.";
+      return;
+    }
+
+    data.ingredients.forEach(ingredient => {
+      const div = document.createElement("div");
+      div.className = "item";
+
+      const name = document.createElement("strong");
+      name.textContent = ingredient.name;
+
+      const stock = Number(ingredient.current_stock);
+      const minimum = Number(ingredient.minimum_stock);
+
+      const details = document.createElement("p");
+      details.className = "muted";
+      details.textContent =
+        `Current stock: ${stock.toFixed(3)} ${ingredient.unit} · Minimum stock: ${minimum.toFixed(3)} ${ingredient.unit}`;
+
+      const status = document.createElement("p");
+
+      if (ingredient.needs_restock) {
+        status.className = "warning";
+        status.textContent = "Low stock — replenishment needed";
+      } else {
+        status.className = "muted";
+        status.textContent = "Stock level is sufficient";
+      }
+
+      div.append(name, details, status);
+
+      if (currentRole === "owner") {
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const edit = document.createElement("button");
+        edit.textContent = "Edit";
+
+        edit.onclick = async () => {
+          const newName = prompt(
+            "Ingredient name:",
+            ingredient.name
+          );
+
+          if (newName === null) return;
+
+          const newUnit = prompt(
+            "Unit of measurement:",
+            ingredient.unit
+          );
+
+          if (newUnit === null) return;
+
+          const newMinimum = prompt(
+            "Minimum stock level:",
+            ingredient.minimum_stock
+          );
+
+          if (newMinimum === null) return;
+
+          if (
+            newName.trim().length < 2 ||
+            !newUnit.trim() ||
+            !/^\d+(\.\d{1,3})?$/.test(newMinimum.trim())
+          ) {
+            showMessage("Please enter valid ingredient information.");
+            return;
+          }
+
+          try {
+            await api(`/api/ingredients/${ingredient.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({
+                name: newName,
+                unit: newUnit,
+                minimumStock: newMinimum
+              })
+            });
+
+            await loadIngredients();
+            showMessage("Ingredient updated successfully.");
+          } catch (error) {
+            showMessage(error.message);
+          }
+        };
+
+        const remove = document.createElement("button");
+        remove.className = "secondary";
+        remove.textContent = "Delete";
+
+        remove.onclick = async () => {
+          if (!confirm(
+            `Permanently delete "${ingredient.name}"?`
+          )) return;
+
+          try {
+            await api(`/api/ingredients/${ingredient.id}`, {
+              method: "DELETE"
+            });
+
+            await loadIngredients();
+            showMessage("Ingredient deleted successfully.");
+          } catch (error) {
+            showMessage(error.message);
+          }
+        };
+
+        actions.append(edit, remove);
+        div.appendChild(actions);
+      }
+
+      container.appendChild(div);
+    });
+  }
+
+  document.getElementById("ingredientForm")
+    .addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const name = document.getElementById("ingredientName").value.trim();
+      const unit = document.getElementById("ingredientUnit").value.trim();
+      const minimumStock = document.getElementById("minimumStock").value;
+
+      try {
+        await api("/api/ingredients", {
+          method: "POST",
+          body: JSON.stringify({
+            name,
+            unit,
+            minimumStock
+          })
+        });
+
+        event.target.reset();
+        document.getElementById("minimumStock").value = "0";
+
+        await loadIngredients();
+        showMessage("Ingredient added successfully.");
+      } catch (error) {
+        showMessage(error.message);
+      }
+    });
+
+  async function initialize() {
+    try {
+      await checkUser();
+      await loadIngredients();
+    } catch (error) {
+      document.body.innerHTML =
+        `<main><h1>Unable to load Ingredient Management</h1><p>${error.message}</p></main>`;
+    }
+  }
+
+  initialize();
+</script>
+</body>
+</html>
