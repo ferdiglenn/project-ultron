@@ -17,6 +17,7 @@ const menuItemRoutes = require("./menuItemRoutes");
 const ingredientRoutes = require("./ingredientRoutes");
 const recipeRoutes = require("./recipeRoutes");
 const inventoryRoutes = require("./inventoryRoutes");
+const inventoryReportRoutes = require("./inventoryReportRoutes");
 const orderRoutes = require("./orderRoutes");
 const paymentRoutes = require("./paymentRoutes");
 const reportRoutes = require("./reportRoutes");
@@ -115,6 +116,7 @@ app.use("/api/recipes", recipeRoutes);
 
 // Inventory management
 app.use("/api/inventory", inventoryRoutes);
+app.use("/api/inventory-reports", inventoryReportRoutes);
 
 // Order management
 app.use("/api/orders", orderRoutes);
