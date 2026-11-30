@@ -1,0 +1,373 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Management | Merchant</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 20px;
+      background: #f5f5f5;
+      color: #222;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 850px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 25px;
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 19px;
+    }
+
+    .panel {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      font-size: 15px;
+    }
+
+    button {
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 5px;
+      background: #222;
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .secondary {
+      background: #e8e8e8;
+      color: #222;
+    }
+
+    .danger {
+      background: #a83232;
+    }
+
+    .message {
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    .employee {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding: 16px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .employee:last-child {
+      border-bottom: 0;
+    }
+
+    .employee-name {
+      font-weight: bold;
+    }
+
+    .employee-details {
+      margin-top: 5px;
+      color: #666;
+      font-size: 13px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .muted {
+      color: #666;
+      font-size: 14px;
+    }
+
+    @media (max-width: 550px) {
+      body {
+        padding: 22px 14px;
+      }
+
+      .employee {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Employee Management</h1>
+      <p class="muted">Merchant Sales and Inventory System</p>
+    </div>
+    <button class="secondary" onclick="location.href='/'">
+      Back to Login
+    </button>
+  </header>
+
+  <section id="accessMessage" class="panel">
+    Checking your account...
+  </section>
+
+  <div id="management" class="hidden">
+    <section class="panel">
+      <h2>Create Employee Account</h2>
+
+      <form id="employeeForm">
+        <label for="fullName">Full Name</label>
+        <input id="fullName" required minlength="2" maxlength="150">
+
+        <label for="username">Username</label>
+        <input id="username" required minlength="3" maxlength="50"
+          pattern="[a-zA-Z0-9._-]+">
+
+        <label for="password">Temporary Password</label>
+        <input id="password" type="password" required
+          minlength="8" maxlength="72">
+
+        <p class="muted">Password must contain at least 8 characters.</p>
+
+        <button id="createButton" type="submit">
+          Create Employee
+        </button>
+
+        <p id="formMessage" class="message"></p>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Employee Accounts</h2>
+      <div id="employeeList">Loading employees...</div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const accessMessage = document.getElementById("accessMessage");
+  const management = document.getElementById("management");
+  const employeeList = document.getElementById("employeeList");
+  const form = document.getElementById("employeeForm");
+  const formMessage = document.getElementById("formMessage");
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Request failed.");
+    }
+
+    return data;
+  }
+
+  async function checkAccess() {
+    try {
+      const data = await api("/api/auth/me");
+
+      if (data.user.role !== "owner") {
+        accessMessage.textContent =
+          "Access denied. Only the owner can manage employee accounts.";
+        return;
+      }
+
+      accessMessage.classList.add("hidden");
+      management.classList.remove("hidden");
+
+      await loadEmployees();
+    } catch (error) {
+      accessMessage.textContent =
+        "Please sign in with your Owner account first. " +
+        "Return to the login page and try again.";
+    }
+  }
+
+  async function loadEmployees() {
+    employeeList.textContent = "Loading employees...";
+
+    try {
+      const data = await api("/api/employees");
+      employeeList.replaceChildren();
+
+      if (data.employees.length === 0) {
+        employeeList.textContent = "No employee accounts yet.";
+        return;
+      }
+
+      data.employees.forEach(employee => {
+        const row = document.createElement("div");
+        row.className = "employee";
+
+        const details = document.createElement("div");
+
+        const name = document.createElement("div");
+        name.className = "employee-name";
+        name.textContent = employee.full_name;
+
+        const info = document.createElement("div");
+        info.className = "employee-details";
+        info.textContent =
+          "@" + employee.username + " · " +
+          (employee.is_active ? "Active" : "Inactive");
+
+        details.append(name, info);
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const statusButton = document.createElement("button");
+        statusButton.className = "secondary";
+        statusButton.textContent =
+          employee.is_active ? "Deactivate" : "Activate";
+
+        statusButton.addEventListener("click", async () => {
+          const newStatus = !employee.is_active;
+
+          if (!confirm(
+            (newStatus ? "Activate " : "Deactivate ") +
+            employee.full_name + "?"
+          )) return;
+
+          try {
+            await api("/api/employees/" + employee.id, {
+              method: "PATCH",
+              body: JSON.stringify({ isActive: newStatus })
+            });
+
+            await loadEmployees();
+          } catch (error) {
+            alert(error.message);
+          }
+        });
+
+        const resetButton = document.createElement("button");
+        resetButton.className = "secondary";
+        resetButton.textContent = "Reset Password";
+
+        resetButton.addEventListener("click", async () => {
+          const newPassword = prompt(
+            "Enter a new password (at least 8 characters):"
+          );
+
+          if (newPassword === null) return;
+
+          if (newPassword.length < 8 || newPassword.length > 72) {
+            alert("Password must contain 8 to 72 characters.");
+            return;
+          }
+
+          try {
+            await api(
+              "/api/employees/" + employee.id + "/reset-password",
+              {
+                method: "POST",
+                body: JSON.stringify({ password: newPassword })
+              }
+            );
+
+            alert("Employee password reset successfully.");
+          } catch (error) {
+            alert(error.message);
+          }
+        });
+
+        actions.append(statusButton, resetButton);
+        row.append(details, actions);
+        employeeList.appendChild(row);
+      });
+    } catch (error) {
+      employeeList.textContent = error.message;
+    }
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("createButton");
+    button.disabled = true;
+    formMessage.textContent = "Creating employee account...";
+
+    try {
+      const data = await api("/api/employees", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: document.getElementById("fullName").value,
+          username: document.getElementById("username").value,
+          password: document.getElementById("password").value
+        })
+      });
+
+      form.reset();
+      formMessage.textContent = data.message;
+
+      await loadEmployees();
+    } catch (error) {
+      formMessage.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  checkAccess();
+</script>
+</body>
+</html>
