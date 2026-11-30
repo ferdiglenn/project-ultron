@@ -1,0 +1,423 @@
+
+const express = require("express");
+const crypto = require("crypto");
+const { z } = require("zod");
+const { pool } = require("./db");
+const { requireAuth } = require("./auth");
+
+const router = express.Router();
+
+router.use(requireAuth);
+
+// Generate a unique order number.
+function generateOrderNumber() {
+  const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+  return `UL-${date}-${suffix}`;
+}
+
+// Convert a database price into integer centavos.
+function toCentavos(value) {
+  const [whole, decimal = ""] = String(value).split(".");
+  return Number(whole) * 100 + Number((decimal + "00").slice(0, 2));
+}
+
+// Validate order information.
+const orderSchema = z.object({
+  orderType: z.enum(["regular", "bulk"]),
+  orderSource: z.enum(["dine_in", "grab"]),
+  grabOrderNumber: z.string().trim().min(1).max(100).optional(),
+  orderNotes: z.string().trim().max(1000).optional(),
+  items: z.array(
+    z.object({
+      menuItemId: z.union([
+        z.string().regex(/^[1-9]\d*$/),
+        z.number().int().positive()
+      ]),
+      quantity: z.number().int().positive().max(9999),
+      modifications: z.string().trim().max(500).optional()
+    })
+  ).min(1).max(50)
+}).refine(
+  data => data.orderSource !== "grab" || Boolean(data.grabOrderNumber),
+  { message: "A Grab order number is required for Grab orders." }
+).refine(
+  data => data.orderSource !== "dine_in" || !data.grabOrderNumber,
+  { message: "Dine-in orders cannot have a Grab order number." }
+).refine(data => {
+  const ids = data.items.map(item => String(item.menuItemId));
+  return new Set(ids).size === ids.length;
+}, {
+  message: "Each menu item should appear only once. Combine its quantities instead."
+});
+
+async function audit(client, userId, action, description) {
+  await client.query(
+    `INSERT INTO audit_logs (user_id, action, description)
+     VALUES ($1, $2, $3)`,
+    [userId, action, description]
+  );
+}
+
+// GET ALL ORDERS
+router.get("/", async (req, res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        o.id,
+        o.order_number,
+        o.order_type,
+        o.order_source,
+        o.grab_order_number,
+        o.preparation_status,
+        o.payment_status,
+        o.total_amount,
+        o.order_notes,
+        o.created_at,
+        COUNT(oi.id)::int AS item_count,
+        COALESCE(SUM(oi.quantity), 0)::int AS total_quantity
+      FROM orders o
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      GROUP BY o.id
+      ORDER BY o.created_at DESC, o.id DESC
+    `);
+
+    res.json({
+      success: true,
+      orders: result.rows
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET ONE ORDER WITH ITS ITEMS
+router.get("/:id", async (req, res, next) => {
+  if (!/^[1-9]\d*$/.test(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order ID."
+    });
+  }
+
+  try {
+    const orderResult = await pool.query(
+      `SELECT *
+       FROM orders
+       WHERE id = $1`,
+      [req.params.id]
+    );
+
+    if (!orderResult.rowCount) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found."
+      });
+    }
+
+    const itemsResult = await pool.query(
+      `SELECT
+         id,
+         menu_item_id,
+         item_name,
+         quantity,
+         unit_price,
+         subtotal,
+         modifications
+       FROM order_items
+       WHERE order_id = $1
+       ORDER BY id`,
+      [req.params.id]
+    );
+
+    res.json({
+      success: true,
+      order: {
+        ...orderResult.rows[0],
+        items: itemsResult.rows
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// CREATE ORDER
+router.post("/", async (req, res, next) => {
+  const validation = orderSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide valid order information."
+    });
+  }
+
+  const data = validation.data;
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const ids = data.items.map(item => String(item.menuItemId));
+
+    // Lock menu items and confirm that they are available.
+    const menuResult = await client.query(
+      `SELECT id, name, price, is_available
+       FROM menu_items
+       WHERE id = ANY($1::bigint[])
+       ORDER BY id
+       FOR UPDATE`,
+      [ids]
+    );
+
+    if (menuResult.rowCount !== ids.length) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        success: false,
+        message: "One or more selected menu items do not exist."
+      });
+    }
+
+    const menuMap = new Map(
+      menuResult.rows.map(item => [String(item.id), item])
+    );
+
+    for (const item of data.items) {
+      const menuItem = menuMap.get(String(item.menuItemId));
+
+      if (!menuItem.is_available) {
+        await client.query("ROLLBACK");
+
+        return res.status(409).json({
+          success: false,
+          message: `${menuItem.name} is currently unavailable.`
+        });
+      }
+    }
+
+    // Calculate the total using the current menu prices.
+    let totalCentavos = 0;
+
+    const orderLines = data.items.map(item => {
+      const menuItem = menuMap.get(String(item.menuItemId));
+      const unitPrice = toCentavos(menuItem.price);
+      const subtotal = unitPrice * item.quantity;
+
+      totalCentavos += subtotal;
+
+      return {
+        menuItemId: menuItem.id,
+        itemName: menuItem.name,
+        quantity: item.quantity,
+        unitPrice: (unitPrice / 100).toFixed(2),
+        subtotal: (subtotal / 100).toFixed(2),
+        modifications: item.modifications || null
+      };
+    });
+
+    const totalAmount = (totalCentavos / 100).toFixed(2);
+    const orderNumber = generateOrderNumber();
+
+    // Save the main order.
+    const orderResult = await client.query(
+      `INSERT INTO orders (
+         order_number,
+         created_by,
+         order_type,
+         order_source,
+         grab_order_number,
+         total_amount,
+         order_notes
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [
+        orderNumber,
+        req.user.id,
+        data.orderType,
+        data.orderSource,
+        data.grabOrderNumber || null,
+        totalAmount,
+        data.orderNotes || null
+      ]
+    );
+
+    const order = orderResult.rows[0];
+
+    // Save each ordered item with its original price and name.
+    for (const item of orderLines) {
+      await client.query(
+        `INSERT INTO order_items (
+           order_id,
+           menu_item_id,
+           item_name,
+           quantity,
+           unit_price,
+           subtotal,
+           modifications
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          order.id,
+          item.menuItemId,
+          item.itemName,
+          item.quantity,
+          item.unitPrice,
+          item.subtotal,
+          item.modifications
+        ]
+      );
+    }
+
+    await audit(
+      client,
+      req.user.id,
+      "ORDER_CREATED",
+      `Created order ${order.order_number} with total amount PHP ${totalAmount}`
+    );
+
+    await client.query("COMMIT");
+
+    res.status(201).json({
+      success: true,
+      message: "Order created successfully.",
+      order: {
+        ...order,
+        items: orderLines
+      }
+    });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "This order number already exists. Please try again."
+      });
+    }
+
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
+// UPDATE PREPARATION STATUS
+router.patch("/:id/status", async (req, res, next) => {
+  if (!/^[1-9]\d*$/.test(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order ID."
+    });
+  }
+
+  const statusSchema = z.object({
+    status: z.enum(["pending", "preparing", "served", "cancelled"]),
+    cancellationReason: z.string().trim().min(1).max(500).optional()
+  });
+
+  const validation = statusSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide a valid preparation status."
+    });
+  }
+
+  const { status, cancellationReason } = validation.data;
+
+  if (status === "cancelled" && !cancellationReason) {
+    return res.status(400).json({
+      success: false,
+      message: "A cancellation reason is required."
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const existing = await client.query(
+      `SELECT id, order_number, preparation_status, payment_status
+       FROM orders
+       WHERE id = $1
+       FOR UPDATE`,
+      [req.params.id]
+    );
+
+    if (!existing.rowCount) {
+      await client.query("ROLLBACK");
+
+      return res.status(404).json({
+        success: false,
+        message: "Order not found."
+      });
+    }
+
+    const order = existing.rows[0];
+
+    if (
+      order.preparation_status === "served" ||
+      order.preparation_status === "cancelled"
+    ) {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message: "This order has already reached a final preparation status."
+      });
+    }
+
+    if (status === "cancelled" && order.payment_status === "paid") {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message: "A paid order cannot be cancelled through this function. It requires a separate payment void/refund process."
+      });
+    }
+
+    const updated = await client.query(
+      `UPDATE orders
+       SET preparation_status = $1,
+           cancellation_reason = $2,
+           served_at = CASE
+             WHEN $1 = 'served' THEN NOW()
+             ELSE served_at
+           END
+       WHERE id = $3
+       RETURNING *`,
+      [
+        status,
+        status === "cancelled" ? cancellationReason : null,
+        req.params.id
+      ]
+    );
+
+    await audit(
+      client,
+      req.user.id,
+      status === "cancelled" ? "ORDER_CANCELLED" : "ORDER_STATUS_UPDATED",
+      `Order ${order.order_number} status changed to ${status}`
+    );
+
+    await client.query("COMMIT");
+
+    res.json({
+      success: true,
+      message: `Order status updated to ${status}.`,
+      order: updated.rows[0]
+    });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
+module.exports = router;
