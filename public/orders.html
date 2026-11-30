@@ -1,0 +1,576 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Order Management</title>
+  <style>
+    :root {
+      font-family: Arial, sans-serif;
+      color: #222;
+      background: #f5f6f8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    h1 { margin: 0; font-size: 26px; }
+    h2 { font-size: 19px; margin-top: 0; }
+
+    .muted { color: #6b7280; font-size: 13px; }
+
+    .panel {
+      background: white;
+      padding: 22px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .field { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      font: inherit;
+      background: white;
+    }
+
+    textarea { min-height: 75px; resize: vertical; }
+
+    button {
+      padding: 10px 15px;
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 600;
+      background: #222;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    button.danger { background: #b42318; }
+
+    .menu-item {
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .menu-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .menu-name { font-weight: 600; }
+    .price { font-weight: 700; }
+
+    .menu-controls {
+      display: grid;
+      grid-template-columns: 75px 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .order-card {
+      border: 1px solid #e5e7eb;
+      padding: 16px;
+      border-radius: 9px;
+      margin-bottom: 12px;
+    }
+
+    .order-heading {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status {
+      display: inline-block;
+      background: #f3f4f6;
+      padding: 5px 9px;
+      border-radius: 20px;
+      font-size: 12px;
+      text-transform: capitalize;
+    }
+
+    .total {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 18px 0;
+    }
+
+    .message {
+      display: none;
+      padding: 12px;
+      border-radius: 7px;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+
+    .message.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .message.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 600px) {
+      body { padding: 14px; }
+      .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Order Management</h1>
+      <p class="muted">Record and manage customer orders.</p>
+    </div>
+    <a href="/" style="color:inherit">Back to Dashboard</a>
+  </header>
+
+  <div id="message" class="message"></div>
+
+  <section class="panel">
+    <h2>Create New Order</h2>
+
+    <div class="grid">
+      <div class="field">
+        <label for="orderType">Order Type</label>
+        <select id="orderType">
+          <option value="regular">Regular</option>
+          <option value="bulk">Bulk</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="orderSource">Order Source</label>
+        <select id="orderSource">
+          <option value="dine_in">Dine-in</option>
+          <option value="grab">Grab</option>
+        </select>
+      </div>
+
+      <div class="field hidden" id="grabField">
+        <label for="grabNumber">Grab Order Number</label>
+        <input id="grabNumber" maxlength="100"
+          placeholder="Enter Grab order number">
+      </div>
+    </div>
+
+    <h2>Menu Items</h2>
+    <div id="menuItems" class="muted">Loading menu items...</div>
+
+    <div class="field" style="margin-top:18px">
+      <label for="orderNotes">Order Notes / General Instructions</label>
+      <textarea id="orderNotes"
+        maxlength="1000"
+        placeholder="Optional instructions for this order"></textarea>
+    </div>
+
+    <div class="total">
+      Total: ₱<span id="total">0.00</span>
+    </div>
+
+    <button id="createButton" onclick="createOrder()">
+      Create Order
+    </button>
+  </section>
+
+  <section class="panel">
+    <h2>Order Records</h2>
+    <button class="secondary" onclick="loadOrders()">Refresh Orders</button>
+    <div id="orders" style="margin-top:16px">
+      Loading orders...
+    </div>
+  </section>
+</main>
+
+<script>
+  const API = "/api";
+  let menuItems = [];
+
+  async function api(url, options = {}) {
+    const response = await fetch(API + url, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401) {
+      window.location.href = "/";
+      throw new Error("Please sign in again.");
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || "Request failed.");
+    }
+
+    return data;
+  }
+
+  function showMessage(message, type = "success") {
+    const box = document.getElementById("message");
+    box.textContent = message;
+    box.className = "message " + type;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function peso(value) {
+    return Number(value || 0).toLocaleString("en-PH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  async function checkUser() {
+    await api("/auth/me");
+  }
+
+  async function loadMenu() {
+    const data = await api("/menu/items");
+    menuItems = data.items || [];
+
+    const container = document.getElementById("menuItems");
+
+    if (!menuItems.length) {
+      container.textContent = "No available menu items found.";
+      return;
+    }
+
+    container.innerHTML = "";
+
+    menuItems.forEach(item => {
+      if (!item.is_available) return;
+
+      const card = document.createElement("div");
+      card.className = "menu-item";
+
+      const top = document.createElement("div");
+      top.className = "menu-top";
+
+      const name = document.createElement("span");
+      name.className = "menu-name";
+      name.textContent = item.name;
+
+      const price = document.createElement("span");
+      price.className = "price";
+      price.textContent = "₱" + peso(item.price);
+
+      top.append(name, price);
+
+      const controls = document.createElement("div");
+      controls.className = "menu-controls";
+
+      const quantity = document.createElement("input");
+      quantity.type = "number";
+      quantity.min = "0";
+      quantity.max = "9999";
+      quantity.value = "0";
+      quantity.id = "qty-" + item.id;
+      quantity.setAttribute("aria-label", "Quantity for " + item.name);
+      quantity.addEventListener("input", calculateTotal);
+
+      const modification = document.createElement("input");
+      modification.type = "text";
+      modification.maxLength = 500;
+      modification.placeholder = "Modifications (optional)";
+      modification.id = "mod-" + item.id;
+
+      controls.append(quantity, modification);
+      card.append(top, controls);
+      container.appendChild(card);
+    });
+
+    calculateTotal();
+  }
+
+  function calculateTotal() {
+    let total = 0;
+
+    menuItems.forEach(item => {
+      const quantity = Number(
+        document.getElementById("qty-" + item.id)?.value || 0
+      );
+
+      if (quantity > 0 && Number.isInteger(quantity)) {
+        total += Number(item.price) * quantity;
+      }
+    });
+
+    document.getElementById("total").textContent = peso(total);
+  }
+
+  document.getElementById("orderSource").addEventListener("change", event => {
+    const isGrab = event.target.value === "grab";
+    document.getElementById("grabField").classList.toggle("hidden", !isGrab);
+  });
+
+  async function createOrder() {
+    const button = document.getElementById("createButton");
+    const items = [];
+
+    for (const item of menuItems) {
+      const quantity = Number(
+        document.getElementById("qty-" + item.id)?.value || 0
+      );
+
+      if (!Number.isInteger(quantity) || quantity < 0 || quantity > 9999) {
+        showMessage("Please enter valid item quantities.", "error");
+        return;
+      }
+
+      if (quantity > 0) {
+        items.push({
+          menuItemId: item.id,
+          quantity,
+          modifications:
+            document.getElementById("mod-" + item.id)?.value.trim() || ""
+        });
+      }
+    }
+
+    if (!items.length) {
+      showMessage("Please select at least one menu item.", "error");
+      return;
+    }
+
+    const source = document.getElementById("orderSource").value;
+    const grabNumber = document.getElementById("grabNumber").value.trim();
+
+    if (source === "grab" && !grabNumber) {
+      showMessage("Please enter the Grab order number.", "error");
+      return;
+    }
+
+    const payload = {
+      orderType: document.getElementById("orderType").value,
+      orderSource: source,
+      ...(source === "grab" ? { grabOrderNumber: grabNumber } : {}),
+      orderNotes: document.getElementById("orderNotes").value.trim(),
+      items
+    };
+
+    button.disabled = true;
+    button.textContent = "Creating Order...";
+
+    try {
+      const result = await api("/orders", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+
+      showMessage(
+        "Order " + result.order.order_number +
+        " created successfully. Total: ₱" + peso(result.order.total_amount)
+      );
+
+      menuItems.forEach(item => {
+        document.getElementById("qty-" + item.id).value = 0;
+        document.getElementById("mod-" + item.id).value = "";
+      });
+
+      document.getElementById("orderNotes").value = "";
+      document.getElementById("grabNumber").value = "";
+      document.getElementById("orderSource").value = "dine_in";
+      document.getElementById("grabField").classList.add("hidden");
+
+      calculateTotal();
+      await loadOrders();
+    } catch (error) {
+      showMessage(error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Create Order";
+    }
+  }
+
+  async function loadOrders() {
+    const container = document.getElementById("orders");
+    container.textContent = "Loading orders...";
+
+    try {
+      const data = await api("/orders");
+      container.innerHTML = "";
+
+      if (!data.orders.length) {
+        container.textContent = "No orders recorded yet.";
+        return;
+      }
+
+      data.orders.forEach(order => {
+        const card = document.createElement("div");
+        card.className = "order-card";
+
+        const heading = document.createElement("div");
+        heading.className = "order-heading";
+
+        const number = document.createElement("strong");
+        number.textContent = order.order_number;
+
+        const status = document.createElement("span");
+        status.className = "status";
+        status.textContent = order.preparation_status;
+
+        heading.append(number, status);
+
+        const details = document.createElement("p");
+        details.className = "muted";
+        details.textContent =
+          order.order_source.replace("_", " ") + " · " +
+          order.order_type + " · " +
+          order.total_quantity + " item(s) · " +
+          new Date(order.created_at).toLocaleString();
+
+        const amount = document.createElement("p");
+        amount.innerHTML = "<strong>Total: ₱" +
+          peso(order.total_amount) + "</strong>";
+
+        const payment = document.createElement("p");
+        payment.className = "muted";
+        payment.textContent = "Payment: " + order.payment_status;
+
+        card.append(heading, details, amount, payment);
+
+        if (
+          order.preparation_status !== "served" &&
+          order.preparation_status !== "cancelled"
+        ) {
+          const actions = document.createElement("div");
+          actions.className = "actions";
+
+          ["preparing", "served"].forEach(nextStatus => {
+            const button = document.createElement("button");
+            button.textContent =
+              nextStatus.charAt(0).toUpperCase() + nextStatus.slice(1);
+
+            button.addEventListener("click", () =>
+              updateStatus(order.id, nextStatus)
+            );
+
+            actions.appendChild(button);
+          });
+
+          const cancel = document.createElement("button");
+          cancel.textContent = "Cancel Order";
+          cancel.className = "danger";
+
+          cancel.addEventListener("click", () => {
+            const reason = prompt("Enter the reason for cancellation:");
+            if (reason && reason.trim()) {
+              updateStatus(order.id, "cancelled", reason.trim());
+            }
+          });
+
+          actions.appendChild(cancel);
+          card.appendChild(actions);
+        }
+
+        container.appendChild(card);
+      });
+    } catch (error) {
+      container.textContent = error.message;
+    }
+  }
+
+  async function updateStatus(id, status, reason) {
+    if (!confirm("Update this order to " + status + "?")) return;
+
+    try {
+      await api("/orders/" + id + "/status", {
+        method: "PATCH",
+        body: JSON.stringify({
+          status,
+          ...(reason ? { cancellationReason: reason } : {})
+        })
+      });
+
+      showMessage("Order status updated successfully.");
+      await loadOrders();
+    } catch (error) {
+      showMessage(error.message, "error");
+    }
+  }
+
+  async function initialize() {
+    try {
+      await checkUser();
+      await loadMenu();
+      await loadOrders();
+    } catch (error) {
+      showMessage(error.message, "error");
+    }
+  }
+
+  initialize();
+</script>
+</body>
+</html>
