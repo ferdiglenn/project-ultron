@@ -113,6 +113,7 @@ const recipeList = document.getElementById("recipeList");
 let menus = [];
 let ingredients = [];
 let editingMenuId = null;
+let isOwner = false;
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -156,7 +157,7 @@ async function loadData() {
       api("/api/recipes")
     ]);
 
-    menus = menuData.categories || menuData.menu || menuData.items || [];
+    menus = menuData.items || [];
     ingredients = ingredientData.ingredients || [];
     renderRecipes(recipeData.recipes || []);
   } catch (error) {
