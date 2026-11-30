@@ -8,7 +8,7 @@ const path = require("path");
 
 const { query, closeDatabase } = require("./db");
 
-// Route imports
+// ROUTE IMPORTS
 const authRoutes = require("./authRoutes");
 const setupRoutes = require("./setupRoutes");
 const employeeRoutes = require("./employeeRoutes");
@@ -18,6 +18,7 @@ const ingredientRoutes = require("./ingredientRoutes");
 const recipeRoutes = require("./recipeRoutes");
 const inventoryRoutes = require("./inventoryRoutes");
 const inventoryReportRoutes = require("./inventoryReportRoutes");
+const spoilageRoutes = require("./spoilageRoutes");
 const orderRoutes = require("./orderRoutes");
 const paymentRoutes = require("./paymentRoutes");
 const reportRoutes = require("./reportRoutes");
@@ -95,36 +96,39 @@ app.get("/api/health/database", async (req, res) => {
 
 // API ROUTES
 
-// Authentication
+// AUTHENTICATION
 app.use("/api/auth", authRoutes);
 
-// Initial setup
+// INITIAL SETUP
 app.use("/api/setup", setupRoutes);
 
-// Employee management
+// EMPLOYEE MANAGEMENT
 app.use("/api/employees", employeeRoutes);
 
-// Menu management
+// MENU MANAGEMENT
 app.use("/api/menu", menuRoutes);
 app.use("/api/menu", menuItemRoutes);
 
-// Ingredient management
+// INGREDIENT MANAGEMENT
 app.use("/api/ingredients", ingredientRoutes);
 
-// Recipe management
+// RECIPE MANAGEMENT
 app.use("/api/recipes", recipeRoutes);
 
-// Inventory management
+// INVENTORY MANAGEMENT
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/inventory-reports", inventoryReportRoutes);
 
-// Order management
+// AUTOMATIC SPOILAGE MANAGEMENT
+app.use("/api/spoilage", spoilageRoutes);
+
+// ORDER MANAGEMENT
 app.use("/api/orders", orderRoutes);
 
-// Payment management
+// PAYMENT MANAGEMENT
 app.use("/api/payments", paymentRoutes);
 
-// Sales Reports
+// SALES REPORTS
 app.use("/api/reports", reportRoutes);
 
 // 404 HANDLER
