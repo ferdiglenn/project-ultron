@@ -13,6 +13,7 @@ const employeeRoutes = require("./employeeRoutes");
 const menuRoutes = require("./menuRoutes");
 const menuItemRoutes = require("./menuItemRoutes");
 const ingredientRoutes = require("./ingredientRoutes");
+const recipeRoutes = require("./recipeRoutes");
 
 const app = express();
 
@@ -90,6 +91,7 @@ app.use("/api/employees", employeeRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/menu", menuItemRoutes);
 app.use("/api/ingredients", ingredientRoutes);
+app.use("/api/recipes", recipeRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
