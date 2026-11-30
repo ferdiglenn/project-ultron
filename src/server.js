@@ -11,6 +11,7 @@ const authRoutes = require("./authRoutes");
 const setupRoutes = require("./setupRoutes");
 const employeeRoutes = require("./employeeRoutes");
 const menuRoutes = require("./menuRoutes");
+const menuItemRoutes = require("./menuItemRoutes");
 
 const app = express();
 
@@ -86,6 +87,7 @@ app.use("/api/setup", setupRoutes);
 // Employee management routes
 app.use("/api/employees", employeeRoutes);
 app.use("/api/menu", menuRoutes);
+app.use("/api/menu", menuItemRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
