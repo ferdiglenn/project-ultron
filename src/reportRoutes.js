@@ -99,11 +99,17 @@ router.get("/sales", async (req, res, next) => {
     );
 
     // PAYMENTS COLLECTED
+    // Only completed payments count.
+    // Voided payments are excluded.
+    // Payments count even if the order is not yet served.
     const paymentsResult = await pool.query(
-      `SELECT COALESCE(SUM(p.amount), 0) AS payments_collected
+      `SELECT
+         COALESCE(SUM(p.amount), 0) AS payments_collected
+
        FROM payments p
        JOIN orders o ON o.id = p.order_id
-       WHERE o.preparation_status = 'served'
+
+       WHERE p.payment_status = 'completed'
          AND (o.created_at AT TIME ZONE 'Asia/Manila')::date >= $1::date
          AND (o.created_at AT TIME ZONE 'Asia/Manila')::date < $2::date`,
       [startDate, endDate]
