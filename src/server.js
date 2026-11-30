@@ -18,13 +18,14 @@ const ingredientRoutes = require("./ingredientRoutes");
 const recipeRoutes = require("./recipeRoutes");
 const inventoryRoutes = require("./inventoryRoutes");
 const orderRoutes = require("./orderRoutes");
+const paymentRoutes = require("./paymentRoutes");
 
 const app = express();
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-// Security middleware
+// SECURITY MIDDLEWARE
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -40,7 +41,7 @@ app.use(
   })
 );
 
-// Request middleware
+// REQUEST MIDDLEWARE
 app.use(express.json({ limit: "1mb" }));
 
 app.use(
@@ -50,10 +51,10 @@ app.use(
   })
 );
 
-// Serve frontend files
+// SERVE FRONTEND FILES
 app.use(express.static(path.join(__dirname, "../public")));
 
-// Root endpoint
+// ROOT ENDPOINT
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -61,7 +62,7 @@ app.get("/", (req, res) => {
   });
 });
 
-// Application health check
+// APPLICATION HEALTH CHECK
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -70,7 +71,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Database health check
+// DATABASE HEALTH CHECK
 app.get("/api/health/database", async (req, res) => {
   try {
     await query("SELECT 1");
@@ -117,7 +118,10 @@ app.use("/api/inventory", inventoryRoutes);
 // Order management
 app.use("/api/orders", orderRoutes);
 
-// 404 handler
+// Payment management
+app.use("/api/payments", paymentRoutes);
+
+// 404 HANDLER
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -125,7 +129,7 @@ app.use((req, res) => {
   });
 });
 
-// Global error handler
+// GLOBAL ERROR HANDLER
 app.use((err, req, res, next) => {
   console.error("Application error:", err.message);
 
@@ -135,14 +139,14 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server
+// START SERVER
 const PORT = process.env.PORT || 3000;
 
 const server = app.listen(PORT, () => {
   console.log(`Project Ultron running on port ${PORT}`);
 });
 
-// Graceful shutdown
+// GRACEFUL SHUTDOWN
 async function shutdown(signal) {
   console.log(`${signal} received. Shutting down...`);
 
