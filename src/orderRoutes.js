@@ -9,20 +9,17 @@ const router = express.Router();
 
 router.use(requireAuth);
 
-// Generate a unique order number.
 function generateOrderNumber() {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
   return `UL-${date}-${suffix}`;
 }
 
-// Convert a database price into integer centavos.
 function toCentavos(value) {
   const [whole, decimal = ""] = String(value).split(".");
   return Number(whole) * 100 + Number((decimal + "00").slice(0, 2));
 }
 
-// Validate order information.
 const orderSchema = z.object({
   orderType: z.enum(["regular", "bulk"]),
   orderSource: z.enum(["dine_in", "grab"]),
@@ -56,6 +53,199 @@ async function audit(client, userId, action, description) {
     `INSERT INTO audit_logs (user_id, action, description)
      VALUES ($1, $2, $3)`,
     [userId, action, description]
+  );
+}
+
+// AUTOMATIC RECIPE-BASED INVENTORY CONSUMPTION
+async function consumeOrderIngredients(client, order, userId) {
+  const orderItemsResult = await client.query(
+    `SELECT id, menu_item_id, item_name, quantity
+     FROM order_items
+     WHERE order_id = $1
+     ORDER BY id`,
+    [order.id]
+  );
+
+  const orderItems = orderItemsResult.rows;
+
+  if (!orderItems.length) {
+    throw new Error("This order has no items to process.");
+  }
+
+  const menuItemIds = [
+    ...new Set(orderItems.map(item => String(item.menu_item_id)))
+  ];
+
+  if (menuItemIds.some(id => id === "null" || id === "undefined")) {
+    throw new Error("An order item is missing its menu item reference.");
+  }
+
+  // Lock menu items so their recipes cannot change during consumption.
+  const menuResult = await client.query(
+    `SELECT id
+     FROM menu_items
+     WHERE id = ANY($1::bigint[])
+     ORDER BY id
+     FOR UPDATE`,
+    [menuItemIds]
+  );
+
+  if (menuResult.rowCount !== menuItemIds.length) {
+    throw new Error("One or more menu items could not be found.");
+  }
+
+  // Find the active recipe for every ordered menu item.
+  const recipesResult = await client.query(
+    `SELECT id, menu_item_id
+     FROM recipes
+     WHERE menu_item_id = ANY($1::bigint[])
+       AND is_active = TRUE
+     ORDER BY menu_item_id, id
+     FOR UPDATE`,
+    [menuItemIds]
+  );
+
+  const recipeMap = new Map();
+
+  for (const recipe of recipesResult.rows) {
+    const key = String(recipe.menu_item_id);
+
+    if (recipeMap.has(key)) {
+      throw new Error("A menu item has multiple active recipes. Please correct its recipe first.");
+    }
+
+    recipeMap.set(key, recipe);
+  }
+
+  for (const item of orderItems) {
+    if (!recipeMap.has(String(item.menu_item_id))) {
+      throw new Error(
+        `No active recipe exists for ${item.item_name}. Create its recipe before serving this order.`
+      );
+    }
+  }
+
+  // Calculate total ingredient requirements across all order items.
+  const requirementsResult = await client.query(
+    `SELECT
+       ri.ingredient_id,
+       i.name AS ingredient_name,
+       i.unit,
+       SUM(ri.quantity * oi.quantity)::numeric(12,3)
+         AS required_quantity
+     FROM order_items oi
+     JOIN recipes r
+       ON r.menu_item_id = oi.menu_item_id
+       AND r.is_active = TRUE
+     JOIN recipe_ingredients ri
+       ON ri.recipe_id = r.id
+     JOIN ingredients i
+       ON i.id = ri.ingredient_id
+     WHERE oi.order_id = $1
+     GROUP BY ri.ingredient_id, i.name, i.unit
+     ORDER BY ri.ingredient_id`,
+    [order.id]
+  );
+
+  const requirements = requirementsResult.rows;
+
+  if (!requirements.length) {
+    throw new Error("No recipe ingredients were found for this order.");
+  }
+
+  const ingredientIds = requirements.map(
+    item => String(item.ingredient_id)
+  );
+
+  // Lock all affected ingredient records in a consistent order.
+  const ingredientsResult = await client.query(
+    `SELECT id, name, unit, current_stock
+     FROM ingredients
+     WHERE id = ANY($1::bigint[])
+     ORDER BY id
+     FOR UPDATE`,
+    [ingredientIds]
+  );
+
+  const ingredientMap = new Map(
+    ingredientsResult.rows.map(item => [String(item.id), item])
+  );
+
+  // Check every ingredient before changing any stock.
+  for (const requirement of requirements) {
+    const ingredient = ingredientMap.get(
+      String(requirement.ingredient_id)
+    );
+
+    if (!ingredient) {
+      throw new Error(
+        `Ingredient ${requirement.ingredient_name} could not be found.`
+      );
+    }
+
+    if (
+      Number(ingredient.current_stock) <
+      Number(requirement.required_quantity)
+    ) {
+      throw new Error(
+        `Insufficient ${ingredient.name}. Available: ${ingredient.current_stock} ${ingredient.unit}; required: ${requirement.required_quantity} ${ingredient.unit}.`
+      );
+    }
+  }
+
+  // Deduct stock and record each movement.
+  for (const requirement of requirements) {
+    const ingredient = ingredientMap.get(
+      String(requirement.ingredient_id)
+    );
+
+    const stockResult = await client.query(
+      `UPDATE ingredients
+       SET current_stock = current_stock - $1
+       WHERE id = $2
+         AND current_stock >= $1
+       RETURNING current_stock`,
+      [
+        requirement.required_quantity,
+        requirement.ingredient_id
+      ]
+    );
+
+    if (!stockResult.rowCount) {
+      throw new Error(
+        `Stock deduction failed for ${ingredient.name}.`
+      );
+    }
+
+    await client.query(
+      `INSERT INTO inventory_movements (
+         ingredient_id,
+         recorded_by,
+         movement_type,
+         direction,
+         quantity,
+         reference_type,
+         reference_id,
+         reason,
+         notes
+       )
+       VALUES ($1, $2, 'sale_usage', 'out', $3, 'order', $4, $5, $6)`,
+      [
+        requirement.ingredient_id,
+        userId,
+        requirement.required_quantity,
+        order.id,
+        `Automatic ingredient consumption for order ${order.order_number}`,
+        "Deducted using the active standard recipe when the order was served."
+      ]
+    );
+  }
+
+  await audit(
+    client,
+    userId,
+    "ORDER_INVENTORY_CONSUMED",
+    `Automatically deducted recipe ingredients for order ${order.order_number}`
   );
 }
 
@@ -377,8 +567,12 @@ router.patch("/:id/status", async (req, res, next) => {
       });
     }
 
-    // Explicitly cast the status parameter to avoid PostgreSQL
-    // inferring conflicting types for the reused parameter.
+    // Deduct ingredients only when the order is being served.
+    // Any failure rolls back both the stock changes and status update.
+    if (status === "served") {
+      await consumeOrderIngredients(client, order, req.user.id);
+    }
+
     const updated = await client.query(
       `UPDATE orders
        SET preparation_status = $1::varchar(20),
@@ -407,11 +601,33 @@ router.patch("/:id/status", async (req, res, next) => {
 
     res.json({
       success: true,
-      message: `Order status updated to ${status}.`,
+      message: status === "served"
+        ? "Order served and recipe ingredients deducted successfully."
+        : `Order status updated to ${status}.`,
       order: updated.rows[0]
     });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
+
+    if (
+      error.message &&
+      (
+        error.message.startsWith("No active recipe") ||
+        error.message.startsWith("An order item") ||
+        error.message.startsWith("A menu item") ||
+        error.message.startsWith("Insufficient") ||
+        error.message.startsWith("Ingredient") ||
+        error.message.startsWith("This order") ||
+        error.message.startsWith("No recipe") ||
+        error.message.startsWith("Stock deduction")
+      )
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: error.message
+      });
+    }
+
     next(error);
   } finally {
     client.release();
