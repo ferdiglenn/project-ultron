@@ -2,236 +2,670 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Merchant | Sign In</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#173b32">
+<title>Merchant | Dashboard</title>
 
-  <style>
-    * {
-      box-sizing: border-box;
-    }
+<style>
+:root {
+  font-family: Arial, sans-serif;
+  color: #1d2925;
+  background: #f5f7f4;
+  --green: #173b32;
+  --muted: #718078;
+  --line: #e3e9e4;
+}
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: #f5f5f4;
-      color: #292524;
-      font-family: Arial, sans-serif;
-    }
+* { box-sizing: border-box; }
 
-    .login-container {
-      width: 100%;
-      max-width: 380px;
-      padding: 32px;
-      background: white;
-      border: 1px solid #e7e5e4;
-      border-radius: 10px;
-    }
+body {
+  margin: 0;
+  min-height: 100vh;
+}
 
-    h1 {
-      margin: 0 0 6px;
-      font-size: 25px;
-    }
+.hidden { display: none !important; }
 
-    .subtitle {
-      margin: 0 0 28px;
-      color: #78716c;
-      font-size: 14px;
-    }
+/* LOGIN */
 
-    label {
-      display: block;
-      margin: 16px 0 7px;
-      font-size: 13px;
-      font-weight: 600;
-    }
+.login-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5f7f4;
+}
 
-    input {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #d6d3d1;
-      border-radius: 6px;
-      font-size: 15px;
-    }
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 36px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 18px 55px #173b3214;
+}
 
-    input:focus {
-      outline: 2px solid #57534e;
-      outline-offset: 1px;
-    }
+.brand-mark {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--green);
+  color: white;
+  font-weight: 800;
+}
 
-    button {
-      width: 100%;
-      margin-top: 22px;
-      padding: 12px;
-      border: none;
-      border-radius: 6px;
-      background: #292524;
-      color: white;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-    }
+.eyebrow {
+  margin: 22px 0 8px;
+  color: #628071;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
 
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -.045em;
+}
 
-    #message {
-      margin-top: 18px;
-      font-size: 13px;
-      line-height: 1.5;
-      overflow-wrap: anywhere;
-    }
+.login-copy {
+  margin: 9px 0 26px;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 14px;
+}
 
-    .hidden {
-      display: none;
-    }
+label {
+  display: block;
+  margin: 16px 0 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
 
-    .account-info {
-      margin-top: 20px;
-      padding: 14px;
-      background: #f5f5f4;
-      border-radius: 6px;
-      font-size: 14px;
-      line-height: 1.7;
-    }
-  </style>
+input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #d9e1db;
+  border-radius: 10px;
+  outline: none;
+}
+
+input:focus {
+  border-color: #638a78;
+  box-shadow: 0 0 0 3px #638a7824;
+}
+
+.primary {
+  width: 100%;
+  margin-top: 22px;
+  padding: 13px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--green);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.primary:disabled { opacity: .6; }
+
+.message {
+  min-height: 20px;
+  margin: 15px 0 0;
+  color: #a33d32;
+  font-size: 13px;
+}
+
+/* DASHBOARD HEADER */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 4%;
+  background: #fffffff2;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 800;
+}
+
+.brand .brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-chip {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: #53645b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.logout {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/* DASHBOARD CONTENT */
+
+.content {
+  width: min(1180px, calc(100% - 40px));
+  margin: auto;
+  padding: 42px 0 60px;
+}
+
+.welcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.welcome .eyebrow { margin: 0 0 9px; }
+
+.welcome h1 {
+  font-size: clamp(28px, 4vw, 39px);
+}
+
+.welcome p {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.demo-note {
+  padding: 10px 13px;
+  border: 1px solid #dce8df;
+  border-radius: 10px;
+  background: #f0f6f1;
+  color: #557061;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.section { margin-top: 30px; }
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 13px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.section-heading span {
+  color: #8a9890;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.module {
+  position: relative;
+  display: flex;
+  min-height: 142px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: white;
+  color: inherit;
+  text-decoration: none;
+  transition: .16s;
+}
+
+.module:hover {
+  transform: translateY(-2px);
+  border-color: #b9cfc0;
+  box-shadow: 0 10px 26px #173b3212;
+}
+
+.module-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 15px;
+  border-radius: 11px;
+  background: #e9f1ec;
+  color: var(--green);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.module strong { font-size: 14px; }
+
+.module small {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.module .arrow {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  color: #94a49a;
+  font-size: 18px;
+}
+
+footer {
+  margin-top: 38px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+  color: #8a9890;
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .login-card { padding: 27px 23px; }
+  .topbar { padding: 12px 15px; }
+  .user-chip { display: none; }
+  .content {
+    width: calc(100% - 28px);
+    padding-top: 26px;
+  }
+  .welcome {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .grid { grid-template-columns: 1fr; }
+  .module { min-height: 120px; }
+}
+</style>
 </head>
 
 <body>
-  <main class="login-container">
-    <section id="loginSection">
-      <h1>Merchant</h1>
-      <p class="subtitle">Sign in to your account.</p>
 
-      <form id="loginForm">
-        <label for="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          autocomplete="username"
-          required
-        >
+<!-- LOGIN PAGE -->
 
-        <label for="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          autocomplete="current-password"
-          required
-        >
+<main id="loginView" class="login-shell">
 
-        <button id="loginButton" type="submit">
-          Sign In
-        </button>
-      </form>
-    </section>
+<section class="login-card">
 
-    <section id="dashboardSection" class="hidden">
-      <h1>Welcome</h1>
-      <p class="subtitle">You are signed in.</p>
+<div class="brand-mark">M</div>
 
-      <div class="account-info" id="accountInfo"></div>
+<p class="eyebrow">Sales & Inventory System</p>
 
-      <button id="logoutButton" type="button">
-        Sign Out
-      </button>
-    </section>
+<h1>Welcome to Merchant.</h1>
 
-    <p id="message" role="status" aria-live="polite"></p>
-  </main>
+<p class="login-copy">
+Sign in to access your workspace and manage daily operations.
+</p>
 
-  <script>
-    const loginForm = document.getElementById("loginForm");
-    const loginButton = document.getElementById("loginButton");
-    const loginSection = document.getElementById("loginSection");
-    const dashboardSection = document.getElementById("dashboardSection");
-    const message = document.getElementById("message");
+<form id="loginForm">
 
-    function showAccount(user) {
-      loginSection.classList.add("hidden");
-      dashboardSection.classList.remove("hidden");
+<label for="username">Username</label>
+<input id="username" type="text"
+autocomplete="username" required maxlength="50">
 
-      document.getElementById("accountInfo").textContent =
-        `Name: ${user.fullName} | Username: ${user.username} | Role: ${user.role}`;
-      
-      message.textContent = "Authentication successful.";
+<label for="password">Password</label>
+<input id="password" type="password"
+autocomplete="current-password" required maxlength="128">
+
+<button id="loginButton" class="primary" type="submit">
+Sign in
+</button>
+
+</form>
+
+<p id="loginMessage" class="message"
+role="status" aria-live="polite"></p>
+
+</section>
+</main>
+
+
+<!-- DASHBOARD -->
+
+<div id="dashboardView" class="hidden">
+
+<header class="topbar">
+
+<div class="brand">
+<div class="brand-mark">M</div>
+<span>MERCHANT / WORKSPACE</span>
+</div>
+
+<div class="top-actions">
+<span id="userChip" class="user-chip"></span>
+<button id="logoutButton" class="logout" type="button">
+Sign out
+</button>
+</div>
+
+</header>
+
+
+<main class="content">
+
+<section class="welcome">
+
+<div>
+<p class="eyebrow">Your workspace</p>
+<h1 id="welcomeTitle">Good day.</h1>
+<p>
+Choose a module below to continue managing Merchant's daily operations.
+</p>
+</div>
+
+<div class="demo-note">
+PROTOTYPE · SAMPLE DATA
+</div>
+
+</section>
+
+
+<!-- DAILY OPERATIONS -->
+
+<section class="section">
+
+<div class="section-heading">
+<h2>Daily Operations</h2>
+<span>01 / Operations</span>
+</div>
+
+<div class="grid">
+
+<a class="module" href="/orders.html">
+<span class="module-icon">↗</span>
+<strong>Order Management</strong>
+<small>Create orders, update preparation status, and manage cancellations.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module" href="/grab-orders.html">
+<span class="module-icon">G</span>
+<strong>GrabFood Orders</strong>
+<small>Record and process orders received through Grab.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module" href="/payments.html">
+<span class="module-icon">₱</span>
+<strong>Payments</strong>
+<small>Record payments and monitor outstanding balances.</small>
+<span class="arrow">›</span>
+</a>
+
+</div>
+</section>
+
+
+<!-- MENU AND INVENTORY -->
+
+<section class="section">
+
+<div class="section-heading">
+<h2>Menu & Inventory</h2>
+<span>02 / Stock</span>
+</div>
+
+<div class="grid">
+
+<a class="module owner-only" href="/menu.html">
+<span class="module-icon">▤</span>
+<strong>Menu Management</strong>
+<small>Maintain menu items, prices, and availability.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module" href="/ingredients.html">
+<span class="module-icon">◈</span>
+<strong>Ingredient Management</strong>
+<small>Manage ingredient records and stock thresholds.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module owner-only" href="/recipes.html">
+<span class="module-icon">≋</span>
+<strong>Recipe Management</strong>
+<small>Maintain standard recipes and ingredient quantities.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module" href="/inventory.html">
+<span class="module-icon">▦</span>
+<strong>Inventory Management</strong>
+<small>Record purchases, usage, adjustments, batches, and spoilage.</small>
+<span class="arrow">›</span>
+</a>
+
+</div>
+</section>
+
+
+<!-- REPORTS AND ADMINISTRATION -->
+
+<section class="section">
+
+<div class="section-heading">
+<h2>Reports & Administration</h2>
+<span>03 / Insights</span>
+</div>
+
+<div class="grid">
+
+<a class="module" href="/sales-reports.html">
+<span class="module-icon">⌁</span>
+<strong>Sales Reports</strong>
+<small>Review sales, quantities sold, cancellations, and unfinished orders.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module" href="/inventory-reports.html">
+<span class="module-icon">▥</span>
+<strong>Inventory Reports</strong>
+<small>Review stock levels and inventory activity.</small>
+<span class="arrow">›</span>
+</a>
+
+<a class="module owner-only" href="/employees.html">
+<span class="module-icon">♙</span>
+<strong>Employee Management</strong>
+<small>Manage employee accounts and access.</small>
+<span class="arrow">›</span>
+</a>
+
+</div>
+</section>
+
+<footer>
+Merchant Sales and Inventory Management System · Project Ultron
+</footer>
+
+</main>
+</div>
+
+
+<script>
+
+const loginView = document.getElementById("loginView");
+const dashboardView = document.getElementById("dashboardView");
+const loginForm = document.getElementById("loginForm");
+const loginButton = document.getElementById("loginButton");
+const loginMessage = document.getElementById("loginMessage");
+
+
+async function request(url, options = {}) {
+
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.message || "Request failed.");
+  }
+
+  return data;
+}
+
+
+function showDashboard(user) {
+
+  loginView.classList.add("hidden");
+  dashboardView.classList.remove("hidden");
+
+  document.getElementById("welcomeTitle").textContent =
+    "Good day, " + (user.fullName || user.username) + ".";
+
+  document.getElementById("userChip").textContent =
+    (user.fullName || user.username) + " · " + user.role;
+
+  document.querySelectorAll(".owner-only").forEach(link => {
+    link.classList.toggle("hidden", user.role !== "owner");
+  });
+
+}
+
+
+// LOGIN
+
+loginForm.addEventListener("submit", async event => {
+
+  event.preventDefault();
+
+  loginButton.disabled = true;
+  loginButton.textContent = "Signing in...";
+  loginMessage.textContent = "";
+
+  try {
+
+    await request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        username: document.getElementById("username").value.trim(),
+        password: document.getElementById("password").value
+      })
+    });
+
+    const session = await request("/api/auth/me");
+
+    showDashboard(session.user);
+    loginForm.reset();
+
+  } catch (error) {
+
+    loginMessage.textContent = error.message;
+
+  } finally {
+
+    loginButton.disabled = false;
+    loginButton.textContent = "Sign in";
+
+  }
+
+});
+
+
+// LOGOUT
+
+document.getElementById("logoutButton").addEventListener("click", async () => {
+
+  const button = document.getElementById("logoutButton");
+  button.disabled = true;
+
+  try {
+
+    await request("/api/auth/logout", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+
+    dashboardView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+    loginMessage.textContent = "You have signed out.";
+
+  } catch (error) {
+
+    window.alert(error.message);
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+
+});
+
+
+// CHECK EXISTING SESSION
+
+async function initialize() {
+
+  try {
+
+    const session = await request("/api/auth/me");
+
+    if (session.user) {
+      showDashboard(session.user);
     }
 
-    loginForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
+  } catch (_) {
 
-      loginButton.disabled = true;
-      message.textContent = "Signing in...";
+    loginView.classList.remove("hidden");
+    dashboardView.classList.add("hidden");
 
-      try {
-        const response = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          credentials: "same-origin",
-          body: JSON.stringify({
-            username: document.getElementById("username").value,
-            password: document.getElementById("password").value
-          })
-        });
+  }
 
-        const result = await response.json();
+}
 
-        if (!response.ok) {
-          message.textContent = result.message || "Login failed.";
-          return;
-        }
+initialize();
 
-        const sessionResponse = await fetch("/api/auth/me", {
-          credentials: "same-origin"
-        });
+</script>
 
-        const session = await sessionResponse.json();
-
-        if (!sessionResponse.ok) {
-          message.textContent = "Login succeeded, but session verification failed.";
-          return;
-        }
-
-        showAccount(session.user);
-        loginForm.reset();
-
-      } catch (error) {
-        message.textContent = "Unable to connect to the server.";
-      } finally {
-        loginButton.disabled = false;
-      }
-    });
-
-    document.getElementById("logoutButton").addEventListener("click", async () => {
-      try {
-        const response = await fetch("/api/auth/logout", {
-          method: "POST",
-          credentials: "same-origin"
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          message.textContent = result.message || "Sign out failed.";
-          return;
-        }
-
-        dashboardSection.classList.add("hidden");
-        loginSection.classList.remove("hidden");
-        message.textContent = "You have signed out successfully.";
-
-      } catch (error) {
-        message.textContent = "Unable to connect to the server.";
-      }
-    });
-  </script>
 </body>
 </html>
