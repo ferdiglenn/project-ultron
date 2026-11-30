@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | Inventory Management</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font-family: Arial, sans-serif; background: #f5f5f5; color: #222; }
+    main { max-width: 1000px; margin: auto; }
+    h1 { margin-bottom: 6px; }
+    .subtitle, .muted { color: #666; }
+    .subtitle { margin-top: 0; }
+    section { background: #fff; padding: 20px; margin-top: 20px; border: 1px solid #ddd; border-radius: 8px; }
+    label { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: bold; }
+    input, select, textarea, button { width: 100%; padding: 11px; font: inherit; border: 1px solid #ccc; border-radius: 5px; }
+    textarea { resize: vertical; }
+    button { margin-top: 12px; background: #222; color: #fff; border: none; cursor: pointer; }
+    button:hover { background: #444; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .item { padding: 14px 0; border-bottom: 1px solid #eee; }
+    .item:last-child { border-bottom: 0; }
+    .item strong { display: block; }
+    .warning { color: #a15c00; font-weight: bold; }
+    .good { color: #28643b; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .hidden { display: none; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; font-size: 14px; }
+    th { background: #f7f7f7; }
+    #message { margin-top: 14px; font-size: 14px; }
+    .notice { padding: 12px; background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 5px; font-size: 14px; }
+    @media (max-width: 650px) {
+      body { padding: 14px; }
+      section { padding: 15px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Inventory Management</h1>
+  <p class="subtitle">Monitor ingredient stock and record inventory movements.</p>
+  <p class="notice">Prototype demonstration data. Opening stock should be recorded once for each ingredient. All recorded movements are retained in the inventory history.</p>
+
+  <section>
+    <h2>Current Inventory</h2>
+    <div id="inventory">Loading inventory...</div>
+  </section>
+
+  <section id="movementSection">
+    <h2>Record Inventory Movement</h2>
+    <form id="movementForm">
+      <label for="ingredientId">Ingredient</label>
+      <select id="ingredientId" required>
+        <option value="">Loading ingredients...</option>
+      </select>
+
+      <label for="movementType">Movement type</label>
+      <select id="movementType" required>
+        <option value="opening_stock">Opening stock</option>
+        <option value="purchase">Purchase</option>
+        <option value="sale_usage">Ingredient usage</option>
+        <option value="spoilage">Spoilage</option>
+        <option value="adjustment">Stock adjustment</option>
+      </select>
+
+      <div class="grid">
+        <div>
+          <label for="quantity">Quantity</label>
+          <input id="quantity" type="number" min="0.001" max="999999999" step="0.001" required>
+        </div>
+        <div id="directionField" class="hidden">
+          <label for="direction">Adjustment direction</label>
+          <select id="direction">
+            <option value="in">Increase stock</option>
+            <option value="out">Decrease stock</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="costField" class="hidden">
+        <label for="unitCost">Purchase unit cost (₱)</label>
+        <input id="unitCost" type="number" min="0" max="999999999" step="0.01">
+      </div>
+
+      <label for="reason">Reason (optional)</label>
+      <input id="reason" type="text" maxlength="500" placeholder="e.g. Initial prototype stock">
+
+      <label for="notes">Notes (optional)</label>
+      <textarea id="notes" rows="3" maxlength="1000" placeholder="Additional details"></textarea>
+
+      <button id="submitButton" type="submit">Record Movement</button>
+    </form>
+    <p id="message" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Inventory Movement History</h2>
+    <div id="movements">Loading movement history...</div>
+  </section>
+</main>
+
+<script>
+  const message = document.getElementById("message");
+  const typeSelect = document.getElementById("movementType");
+
+  async function api(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  }
+
+  function showMessage(text, isError = false) {
+    message.textContent = text;
+    message.style.color = isError ? "#a12622" : "#28643b";
+  }
+
+  function updateFields() {
+    const type = typeSelect.value;
+
+    document.getElementById("costField")
+      .classList.toggle("hidden", type !== "purchase");
+
+    document.getElementById("directionField")
+      .classList.toggle("hidden", type !== "adjustment");
+
+    document.getElementById("unitCost").required = type === "purchase";
+  }
+
+  function addCell(row, value) {
+    const cell = document.createElement("td");
+    cell.textContent = value == null ? "—" : String(value);
+    row.appendChild(cell);
+  }
+
+  async function loadInventory() {
+    const data = await api("/api/inventory");
+    const container = document.getElementById("inventory");
+    const select = document.getElementById("ingredientId");
+
+    container.replaceChildren();
+    select.replaceChildren();
+
+    if (!data.inventory.length) {
+      container.textContent = "No ingredients found. Add ingredients in Ingredient Management first.";
+      select.add(new Option("No ingredients available", ""));
+      document.getElementById("submitButton").disabled = true;
+      return;
+    }
+
+    document.getElementById("submitButton").disabled = false;
+    select.add(new Option("Choose an ingredient", ""));
+
+    data.inventory.forEach(item => {
+      select.add(new Option(item.name + " (" + item.unit + ")", item.id));
+
+      const div = document.createElement("div");
+      div.className = "item";
+
+      const name = document.createElement("strong");
+      name.textContent = item.name;
+
+      const details = document.createElement("p");
+      details.className = "muted";
+      details.textContent =
+        "Current stock: " + Number(item.current_stock).toFixed(3) + " " + item.unit +
+        " · Minimum: " + Number(item.minimum_stock).toFixed(3) + " " + item.unit;
+
+      const status = document.createElement("p");
+      status.className = item.needs_restock ? "warning" : "good";
+      status.textContent = item.needs_restock
+        ? "Low stock — replenishment needed"
+        : "Stock level is sufficient";
+
+      div.append(name, details, status);
+      container.appendChild(div);
+    });
+  }
+
+  async function loadMovements() {
+    const data = await api("/api/inventory/movements");
+    const container = document.getElementById("movements");
+
+    container.replaceChildren();
+
+    if (!data.movements.length) {
+      container.textContent = "No inventory movements recorded yet.";
+      return;
+    }
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-wrap";
+
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const header = document.createElement("tr");
+
+    ["Date", "Ingredient", "Movement", "Direction", "Quantity", "Recorded by"]
+      .forEach(label => {
+        const th = document.createElement("th");
+        th.textContent = label;
+        header.appendChild(th);
+      });
+
+    thead.appendChild(header);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+
+    data.movements.forEach(movement => {
+      const row = document.createElement("tr");
+      const date = movement.created_at
+        ? new Date(movement.created_at).toLocaleString()
+        : "—";
+
+      addCell(row, date);
+      addCell(row, movement.ingredient_name);
+      addCell(row, movement.movement_type.replaceAll("_", " "));
+      addCell(row, movement.direction);
+      addCell(row, Number(movement.quantity).toFixed(3) + " " + movement.unit);
+      addCell(row, movement.recorded_by_name || "—");
+
+      tbody.appendChild(row);
+    });
+
+    table.appendChild(tbody);
+    wrapper.appendChild(table);
+    container.appendChild(wrapper);
+  }
+
+  typeSelect.addEventListener("change", updateFields);
+
+  document.getElementById("movementForm")
+    .addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const type = typeSelect.value;
+
+      const payload = {
+        ingredientId: document.getElementById("ingredientId").value,
+        movementType: type,
+        quantity: document.getElementById("quantity").value,
+        reason: document.getElementById("reason").value.trim(),
+        notes: document.getElementById("notes").value.trim()
+      };
+
+      if (type === "adjustment") {
+        payload.direction = document.getElementById("direction").value;
+      }
+
+      if (type === "purchase") {
+        payload.unitCost = document.getElementById("unitCost").value;
+      }
+
+      const button = document.getElementById("submitButton");
+      button.disabled = true;
+
+      try {
+        const result = await api("/api/inventory/movements", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+
+        showMessage(
+          result.message + " New stock: " +
+          Number(result.newStock).toFixed(3) + "."
+        );
+
+        event.target.reset();
+        updateFields();
+
+        await loadInventory();
+        await loadMovements();
+      } catch (error) {
+        showMessage(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+  async function initialize() {
+    try {
+      const userData = await api("/api/auth/me");
+
+      if (!userData.user ||
+          !["owner", "employee"].includes(userData.user.role)) {
+        throw new Error("You do not have permission to view inventory.");
+      }
+
+      if (userData.user.role !== "owner") {
+        typeSelect.querySelector('option[value="opening_stock"]').disabled = true;
+        typeSelect.querySelector('option[value="adjustment"]').disabled = true;
+      }
+
+      updateFields();
+      await loadInventory();
+      await loadMovements();
+
+    } catch (error) {
+      document.body.innerHTML = "";
+
+      const main = document.createElement("main");
+      const heading = document.createElement("h1");
+      heading.textContent = "Unable to load Inventory Management";
+
+      const paragraph = document.createElement("p");
+      paragraph.textContent = error.message + " Please sign in and try again.";
+
+      main.append(heading, paragraph);
+      document.body.appendChild(main);
+    }
+  }
+
+  initialize();
+</script>
+</body>
+</html>
