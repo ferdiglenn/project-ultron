@@ -161,7 +161,6 @@ router.post("/", async (req, res, next) => {
 
     const ids = data.items.map(item => String(item.menuItemId));
 
-    // Lock menu items and confirm that they are available.
     const menuResult = await client.query(
       `SELECT id, name, price, is_available
        FROM menu_items
@@ -197,7 +196,6 @@ router.post("/", async (req, res, next) => {
       }
     }
 
-    // Calculate the total using the current menu prices.
     let totalCentavos = 0;
 
     const orderLines = data.items.map(item => {
@@ -220,7 +218,6 @@ router.post("/", async (req, res, next) => {
     const totalAmount = (totalCentavos / 100).toFixed(2);
     const orderNumber = generateOrderNumber();
 
-    // Save the main order.
     const orderResult = await client.query(
       `INSERT INTO orders (
          order_number,
@@ -246,7 +243,6 @@ router.post("/", async (req, res, next) => {
 
     const order = orderResult.rows[0];
 
-    // Save each ordered item with its original price and name.
     for (const item of orderLines) {
       await client.query(
         `INSERT INTO order_items (
@@ -381,12 +377,14 @@ router.patch("/:id/status", async (req, res, next) => {
       });
     }
 
+    // Explicitly cast the status parameter to avoid PostgreSQL
+    // inferring conflicting types for the reused parameter.
     const updated = await client.query(
       `UPDATE orders
-       SET preparation_status = $1,
+       SET preparation_status = $1::varchar(20),
            cancellation_reason = $2,
            served_at = CASE
-             WHEN $1 = 'served' THEN NOW()
+             WHEN $1::varchar(20) = 'served' THEN NOW()
              ELSE served_at
            END
        WHERE id = $3
