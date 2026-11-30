@@ -7,10 +7,10 @@ const cors = require("cors");
 
 const { query, closeDatabase } = require("./db");
 const authRoutes = require("./authRoutes");
+const setupRoutes = require("./setupRoutes");
 
 const app = express();
 
-// Application settings
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
@@ -20,7 +20,6 @@ app.use(express.json({
   limit: "1mb"
 }));
 
-// Frontend connection
 app.use(
   cors({
     origin: process.env.APP_ORIGIN || "http://localhost:3000",
@@ -65,8 +64,11 @@ app.get("/api/health/database", async (req, res) => {
   }
 });
 
-// Authentication routes
+// Authentication endpoints
 app.use("/api/auth", authRoutes);
+
+// Initial owner account setup
+app.use("/api/setup", setupRoutes);
 
 // Handle unknown routes
 app.use((req, res) => {
