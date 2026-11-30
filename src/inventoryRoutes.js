@@ -2,17 +2,28 @@
 const express = require("express");
 const { z } = require("zod");
 const { pool, query } = require("./db");
-const { requireAuth, requireRole } = require("./auth");
+const { requireAuth } = require("./auth");
 
 const router = express.Router();
 
 router.use(requireAuth);
 
+// VALIDATION
 const quantitySchema = z.union([
   z.number().finite().positive().max(999999999),
-  z.string().trim().regex(/^\d+(\.\d{1,3})?$/)
+  z.string()
+    .trim()
+    .regex(/^\d+(\.\d{1,3})?$/)
     .transform(Number)
     .pipe(z.number().positive().max(999999999))
+]);
+
+const unitCostSchema = z.union([
+  z.number().finite().min(0).max(999999999),
+  z.string()
+    .trim()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .transform(Number)
 ]);
 
 const movementSchema = z.object({
@@ -20,19 +31,18 @@ const movementSchema = z.object({
     z.number().int().positive(),
     z.string().regex(/^[1-9]\d*$/)
   ]),
+
   movementType: z.enum([
+    "opening_stock",
     "purchase",
     "sale_usage",
     "spoilage",
     "adjustment"
   ]),
+
   quantity: quantitySchema,
   direction: z.enum(["in", "out"]).optional(),
-  unitCost: z.union([
-    z.number().finite().min(0).max(999999999),
-    z.string().trim().regex(/^\d+(\.\d{1,2})?$/)
-      .transform(Number)
-  ]).optional(),
+  unitCost: unitCostSchema.optional(),
   reason: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(1000).optional()
 });
@@ -107,22 +117,26 @@ router.post("/movements", async (req, res, next) => {
   }
 
   const data = validation.data;
+  const isOwner = req.user.role === "owner";
 
-  // Only owners can make stock adjustments.
+  // Opening stock and adjustments are owner-only.
   if (
-    data.movementType === "adjustment" &&
-    req.user.role !== "owner"
+    ["opening_stock", "adjustment"].includes(data.movementType) &&
+    !isOwner
   ) {
     return res.status(403).json({
       success: false,
-      message: "Only the owner can make stock adjustments."
+      message: "Only the owner can record opening stock or make stock adjustments."
     });
   }
 
   // Determine stock direction.
   let direction;
 
-  if (data.movementType === "purchase") {
+  if (
+    data.movementType === "opening_stock" ||
+    data.movementType === "purchase"
+  ) {
     direction = "in";
   } else if (
     data.movementType === "sale_usage" ||
@@ -155,6 +169,7 @@ router.post("/movements", async (req, res, next) => {
   try {
     await client.query("BEGIN");
 
+    // Lock the ingredient row to prevent concurrent stock changes.
     const ingredientResult = await client.query(
       `SELECT id, name, unit, current_stock
        FROM ingredients
@@ -174,10 +189,33 @@ router.post("/movements", async (req, res, next) => {
 
     const ingredient = ingredientResult.rows[0];
 
+    // Opening stock must be the first recorded movement.
+    if (data.movementType === "opening_stock") {
+      const previousMovement = await client.query(
+        `SELECT id
+         FROM inventory_movements
+         WHERE ingredient_id = $1
+         LIMIT 1`,
+        [data.ingredientId]
+      );
+
+      if (
+        previousMovement.rowCount > 0 ||
+        Number(ingredient.current_stock) !== 0
+      ) {
+        await client.query("ROLLBACK");
+
+        return res.status(409).json({
+          success: false,
+          message: "Opening stock can only be recorded once, before other stock movements."
+        });
+      }
+    }
+
     // Prevent inventory from becoming negative.
     if (
       direction === "out" &&
-      Number(ingredient.current_stock) < data.quantity
+      Number(ingredient.current_stock) < Number(data.quantity)
     ) {
       await client.query("ROLLBACK");
 
