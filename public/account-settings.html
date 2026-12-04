@@ -4,19 +4,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#173b32">
+<meta name="theme-color" content="#ffffff">
 <title>Merchant | Account Settings</title>
+
 <style>
 :root {
   font-family: Arial, sans-serif;
   color: #1d2925;
   background: #f5f7f4;
-  --green: #173b32;
   --muted: #718078;
   --line: #e3e9e4;
+  --button-text: #43564b;
+  --button-hover: #f5f7f4;
 }
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; }
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
 
 .topbar {
   display: flex;
@@ -27,6 +36,7 @@ body { margin: 0; min-height: 100vh; }
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
+
 .brand {
   display: flex;
   align-items: center;
@@ -35,27 +45,32 @@ body { margin: 0; min-height: 100vh; }
   font-weight: 800;
   letter-spacing: .06em;
 }
+
 .mark {
   width: 37px;
   height: 37px;
   display: grid;
   place-items: center;
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: var(--green);
-  color: #fff;
+  background: #fff;
+  color: var(--button-text);
   font-size: 17px;
 }
+
 .actions {
   display: flex;
   gap: 10px;
   align-items: center;
 }
-.link, .logout {
+
+.link,
+.logout {
   padding: 10px 13px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #fff;
-  color: #43564b;
+  color: var(--button-text);
   text-decoration: none;
   font-family: inherit;
   font-size: 12px;
@@ -63,13 +78,20 @@ body { margin: 0; min-height: 100vh; }
   cursor: pointer;
   transition: background .15s ease;
 }
-.link:hover, .logout:hover {
-  background: #f5f7f4;
+
+.link:hover,
+.logout:hover,
+.primary:hover {
+  background: var(--button-hover);
 }
-.link:focus-visible, .logout:focus-visible {
-  outline: 2px solid #638a78;
+
+.link:focus-visible,
+.logout:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid #aab8ae;
   outline-offset: 2px;
 }
+
 .logout:disabled {
   opacity: .6;
   cursor: not-allowed;
@@ -79,47 +101,55 @@ body { margin: 0; min-height: 100vh; }
   width: min(720px, calc(100% - 32px));
   margin: 42px auto;
 }
+
 .eyebrow {
   margin: 0 0 10px;
-  color: #628071;
+  color: #718078;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .17em;
   text-transform: uppercase;
 }
+
 h1 {
   margin: 0;
   font-size: clamp(27px, 5vw, 36px);
   letter-spacing: -.04em;
 }
+
 .intro {
   margin: 10px 0 26px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
 }
+
 .panel {
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #fff;
 }
+
 h2 {
   margin: 0;
   font-size: 17px;
 }
+
 .help {
   margin: 8px 0 20px;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
+
 label {
   display: block;
   margin: 17px 0 8px;
   font-size: 12px;
   font-weight: 700;
 }
+
 input {
   width: 100%;
   padding: 13px 14px;
@@ -129,26 +159,31 @@ input {
   font: inherit;
   font-size: 14px;
 }
+
 input:focus {
-  border-color: #638a78;
-  box-shadow: 0 0 0 3px #638a7824;
+  border-color: #9aa99f;
+  box-shadow: 0 0 0 3px #9aa99f24;
 }
+
 .primary {
   width: 100%;
   margin-top: 22px;
   padding: 14px;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: var(--green);
-  color: #fff;
+  background: #fff;
+  color: var(--button-text);
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
+  transition: background .15s ease;
 }
+
 .primary:disabled {
   opacity: .6;
   cursor: not-allowed;
 }
+
 .message {
   min-height: 20px;
   margin: 15px 0 0;
@@ -156,7 +191,10 @@ input:focus {
   font-size: 12px;
   line-height: 1.5;
 }
-.message.success { color: #26734d; }
+
+.message.success {
+  color: #52715f;
+}
 
 footer {
   margin-top: 35px;
@@ -168,20 +206,37 @@ footer {
 }
 
 @media(max-width:480px) {
-  .topbar { padding: 12px; }
-  .content { margin: 28px auto; }
-  .panel { padding: 19px; }
-  .actions { gap: 6px; }
-  .link, .logout { padding: 9px; }
+  .topbar {
+    padding: 12px;
+  }
+
+  .content {
+    margin: 28px auto;
+  }
+
+  .panel {
+    padding: 19px;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
+  .link,
+  .logout {
+    padding: 9px;
+  }
 }
 </style>
 </head>
+
 <body>
 <header class="topbar">
   <div class="brand">
     <div class="mark">M</div>
     <span>MERCHANT / ACCOUNT</span>
   </div>
+
   <div class="actions">
     <a class="link" href="/index.html">← Dashboard</a>
     <button id="logoutButton" class="logout" type="button">Sign out</button>
@@ -191,29 +246,65 @@ footer {
 <main class="content">
   <p class="eyebrow">Owner account</p>
   <h1>Account Settings</h1>
-  <p id="accountIntro" class="intro">Manage your account security and sign-in credentials.</p>
+
+  <p id="accountIntro" class="intro">
+    Manage your account security and sign-in credentials.
+  </p>
 
   <section class="panel">
     <h2>Change Password</h2>
-    <p class="help">Enter your current password, then choose a new password with at least 8 characters. For security, you will be signed out after the change.</p>
+
+    <p class="help">
+      Enter your current password, then choose a new password with at least
+      8 characters. For security, you will be signed out after the change.
+    </p>
 
     <form id="changePasswordForm">
       <label for="currentPassword">Current Password</label>
-      <input id="currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
+      <input
+        id="currentPassword"
+        type="password"
+        autocomplete="current-password"
+        maxlength="128"
+        required
+      >
 
       <label for="newPassword">New Password</label>
-      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+      <input
+        id="newPassword"
+        type="password"
+        autocomplete="new-password"
+        minlength="8"
+        maxlength="72"
+        required
+      >
 
       <label for="confirmNewPassword">Confirm New Password</label>
-      <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+      <input
+        id="confirmNewPassword"
+        type="password"
+        autocomplete="new-password"
+        minlength="8"
+        maxlength="72"
+        required
+      >
 
-      <button id="changePasswordButton" class="primary" type="submit">Update Password</button>
+      <button id="changePasswordButton" class="primary" type="submit">
+        Update Password
+      </button>
     </form>
 
-    <p id="changePasswordMessage" class="message" role="status" aria-live="polite"></p>
+    <p
+      id="changePasswordMessage"
+      class="message"
+      role="status"
+      aria-live="polite"
+    ></p>
   </section>
 
-  <footer>Merchant Sales and Inventory Management System · Project Ultron</footer>
+  <footer>
+    Merchant Sales and Inventory Management System · Project Ultron
+  </footer>
 </main>
 
 <script>
@@ -258,18 +349,27 @@ async function initialize() {
 document.getElementById("changePasswordForm").addEventListener("submit", async event => {
   event.preventDefault();
 
-  const currentPassword = document.getElementById("currentPassword").value;
-  const newPassword = document.getElementById("newPassword").value;
-  const confirmNewPassword = document.getElementById("confirmNewPassword").value;
+  const currentPassword =
+    document.getElementById("currentPassword").value;
 
-  const button = document.getElementById("changePasswordButton");
-  const message = document.getElementById("changePasswordMessage");
+  const newPassword =
+    document.getElementById("newPassword").value;
+
+  const confirmNewPassword =
+    document.getElementById("confirmNewPassword").value;
+
+  const button =
+    document.getElementById("changePasswordButton");
+
+  const message =
+    document.getElementById("changePasswordMessage");
 
   message.className = "message";
   message.textContent = "";
 
   if (newPassword.length < 8) {
-    message.textContent = "Your new password must contain at least 8 characters.";
+    message.textContent =
+      "Your new password must contain at least 8 characters.";
     return;
   }
 
@@ -279,12 +379,14 @@ document.getElementById("changePasswordForm").addEventListener("submit", async e
   }
 
   if (newPassword !== confirmNewPassword) {
-    message.textContent = "Your new password and confirmation do not match.";
+    message.textContent =
+      "Your new password and confirmation do not match.";
     return;
   }
 
   if (currentPassword === newPassword) {
-    message.textContent = "Your new password must be different from your current password.";
+    message.textContent =
+      "Your new password must be different from your current password.";
     return;
   }
 
@@ -294,15 +396,23 @@ document.getElementById("changePasswordForm").addEventListener("submit", async e
   try {
     const result = await request("/api/auth/change-password", {
       method: "POST",
-      body: JSON.stringify({ currentPassword, newPassword })
+      body: JSON.stringify({
+        currentPassword,
+        newPassword
+      })
     });
 
     message.className = "message success";
-    message.textContent = result.message || "Password changed successfully. Please sign in again.";
+    message.textContent =
+      result.message ||
+      "Password changed successfully. Please sign in again.";
 
     document.getElementById("changePasswordForm").reset();
 
-    setTimeout(() => window.location.replace("/index.html"), 1200);
+    setTimeout(
+      () => window.location.replace("/index.html"),
+      1200
+    );
 
   } catch (error) {
     message.textContent = error.message;
