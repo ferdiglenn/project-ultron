@@ -136,6 +136,32 @@ router.get("/sales", async (req, res, next) => {
       [startDate, endDate]
     );
 
+    // SALES BREAKDOWN BY ORDER SOURCE
+    // Separates Dine-in, Takeout, and Grab.
+    const sourceResult = await pool.query(
+      `SELECT
+         order_source,
+
+         COUNT(*)::int AS total_orders,
+
+         COUNT(*) FILTER (
+           WHERE preparation_status = 'served'
+         )::int AS served_orders,
+
+         COALESCE(
+           SUM(total_amount) FILTER (
+             WHERE preparation_status = 'served'
+           ), 0
+         ) AS gross_sales
+
+       FROM orders
+       WHERE (created_at AT TIME ZONE 'Asia/Manila')::date >= $1::date
+         AND (created_at AT TIME ZONE 'Asia/Manila')::date < $2::date
+       GROUP BY order_source
+       ORDER BY order_source`,
+      [startDate, endDate]
+    );
+
     // DAILY SALES BREAKDOWN
     const dailyResult = await pool.query(
       `SELECT
@@ -224,6 +250,7 @@ router.get("/sales", async (req, res, next) => {
         payments_collected: paymentsResult.rows[0].payments_collected
       },
 
+      sourceBreakdown: sourceResult.rows,
       dailyBreakdown: dailyResult.rows,
       products,
       bestPerforming,
