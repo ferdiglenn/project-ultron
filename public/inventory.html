@@ -19,6 +19,23 @@
 
     main { max-width: 1100px; margin: auto; }
 
+    header { margin-bottom: 20px; }
+
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover { background: #f5f7f4; }
+
     h1 { margin-bottom: 6px; }
     h2 { margin-top: 0; }
     .subtitle, .muted { color: #666; }
@@ -60,13 +77,8 @@
     button:hover { background: #444; }
     button:disabled { opacity: .6; cursor: not-allowed; }
 
-    .secondary-button {
-      background: #555;
-    }
-
-    .secondary-button:hover {
-      background: #333;
-    }
+    .secondary-button { background: #555; }
+    .secondary-button:hover { background: #333; }
 
     .item {
       padding: 14px 0;
@@ -158,10 +170,17 @@
 
 <body>
 <main>
-  <h1>Inventory Management</h1>
-  <p class="subtitle">
-    Monitor ingredient stock, batches, expiration dates, and inventory movements.
-  </p>
+
+  <header>
+    <a href="/index.html" class="dashboard-button">
+      ← Back to Dashboard
+    </a>
+
+    <h1>Inventory Management</h1>
+    <p class="subtitle">
+      Monitor ingredient stock, batches, expiration dates, and inventory movements.
+    </p>
+  </header>
 
   <p class="notice">
     Prototype demonstration data. Opening stock should be recorded once for each
@@ -335,6 +354,11 @@
       data = await response.json();
     } catch {
       throw new Error("The server returned an invalid response.");
+    }
+
+    if (response.status === 401) {
+      window.location.href = "/index.html";
+      throw new Error("Please sign in again.");
     }
 
     if (!response.ok) {
@@ -752,6 +776,8 @@
       await refreshInventoryData();
 
     } catch (error) {
+      if (error.message === "Please sign in again.") return;
+
       document.body.innerHTML = "";
 
       const main = document.createElement("main");
