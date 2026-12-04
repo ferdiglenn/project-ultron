@@ -32,7 +32,6 @@
     p { margin: 0; }
 
     .muted { color: #6b7280; font-size: 13px; }
-
     a { color: #333; }
 
     .notice {
@@ -94,7 +93,7 @@
 
     .summary-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
@@ -239,12 +238,6 @@
       font-size: 13px;
     }
 
-    .empty {
-      color: #6b7280;
-      padding: 15px 0;
-      font-size: 13px;
-    }
-
     .navigation {
       display: flex;
       gap: 13px;
@@ -324,13 +317,19 @@
     <section class="summary-card">
       <div class="summary-label">Gross Sales</div>
       <div class="summary-value" id="grossSales">₱0.00</div>
-      <div class="summary-note">Served orders only</div>
+      <div class="summary-note">Total value of served orders before refunds</div>
+    </section>
+
+    <section class="summary-card">
+      <div class="summary-label">Refunds Issued</div>
+      <div class="summary-value" id="refundsIssued">₱0.00</div>
+      <div class="summary-note">Recorded full and partial refunds</div>
     </section>
 
     <section class="summary-card">
       <div class="summary-label">Payments Collected</div>
       <div class="summary-value" id="paymentsCollected">₱0.00</div>
-      <div class="summary-note">Completed payments only</div>
+      <div class="summary-note">Completed payments less refunds</div>
     </section>
 
     <section class="summary-card">
@@ -492,6 +491,7 @@
 
   function formatDate(value) {
     const date = new Date(value + "T00:00:00");
+
     return date.toLocaleDateString("en-PH", {
       year: "numeric",
       month: "short",
@@ -503,6 +503,7 @@
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
+
     return `${year}-${month}-${day}`;
   }
 
@@ -535,6 +536,9 @@
 
     document.getElementById("grossSales").textContent =
       peso(s.gross_sales);
+
+    document.getElementById("refundsIssued").textContent =
+      peso(s.refunds_issued);
 
     document.getElementById("paymentsCollected").textContent =
       peso(s.payments_collected);
@@ -621,6 +625,7 @@
 
     while (cursor < end && days.length < 32) {
       const key = dateString(cursor);
+
       const match = data.dailyBreakdown.find(item =>
         String(item.sales_date).slice(0, 10) === key
       );
@@ -648,6 +653,7 @@
     const chartWidth = width - left - right;
     const chartHeight = height - top - bottom;
     const maxValue = Math.max(1, ...days.map(d => d.value));
+
     const step = days.length > 1
       ? chartWidth / (days.length - 1)
       : chartWidth / 2;
@@ -656,7 +662,9 @@
       const x = days.length === 1
         ? left + chartWidth / 2
         : left + i * step;
+
       const y = top + chartHeight - (d.value / maxValue) * chartHeight;
+
       return { x, y, value: d.value, date: d.date };
     });
 
@@ -705,6 +713,14 @@
     `;
   }
 
+  function renderDateRange(data) {
+    const end = new Date(data.endDate + "T00:00:00");
+    end.setDate(end.getDate() - 1);
+
+    document.getElementById("dateRange").textContent =
+      `Reporting range: ${formatDate(data.startDate)} – ${formatDate(dateString(end))}`;
+  }
+
   async function loadReport() {
     const button = document.getElementById("applyButton");
     const period = document.getElementById("period").value;
@@ -728,19 +744,7 @@
       renderTables(data);
       renderProductChart(data.products || []);
       renderSalesChart(data);
-
-      document.getElementById("dateRange").textContent =
-        `Reporting range: ${formatDate(data.startDate)} – ${
-          formatDate(
-            new Date(data.endDate + "T00:00:00").setDate(
-              new Date(data.endDate + "T00:00:00").getDate() - 1
-            ) ? dateString(new Date(
-              new Date(data.endDate + "T00:00:00").setDate(
-                new Date(data.endDate + "T00:00:00").getDate() - 1
-              )
-            )) : data.startDate
-          )
-        }`;
+      renderDateRange(data);
 
     } catch (error) {
       showMessage(error.message);
