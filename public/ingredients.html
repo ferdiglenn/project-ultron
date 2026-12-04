@@ -22,6 +22,27 @@
       margin: auto;
     }
 
+    header {
+      margin-bottom: 20px;
+    }
+
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover {
+      background: #f5f7f4;
+    }
+
     h1 { margin-bottom: 6px; }
 
     .subtitle {
@@ -115,10 +136,16 @@
 
 <body>
 <main>
-  <h1>Ingredient Management</h1>
-  <p class="subtitle">
-    Manage Merchant's ingredients and monitor stock levels.
-  </p>
+  <header>
+    <a href="/index.html" class="dashboard-button">
+      ← Back to Dashboard
+    </a>
+
+    <h1>Ingredient Management</h1>
+    <p class="subtitle">
+      Manage Merchant's ingredients and monitor stock levels.
+    </p>
+  </header>
 
   <section id="formSection">
     <h2>Add Ingredient</h2>
@@ -182,6 +209,11 @@
     });
 
     const data = await response.json();
+
+    if (response.status === 401) {
+      window.location.href = "/index.html";
+      throw new Error("Please sign in again.");
+    }
 
     if (!response.ok) {
       throw new Error(data.message || "Something went wrong.");
