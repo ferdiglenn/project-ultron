@@ -34,6 +34,22 @@ const voidSchema = z.object({
   reason: z.string().trim().min(1).max(500)
 });
 
+const refundSchema = z.object({
+  amount: z.union([
+    z.number().finite(),
+    z.string().trim()
+  ]).transform(String).refine(
+    value =>
+      /^\d+(\.\d{1,2})?$/.test(value) &&
+      Number(value) > 0,
+    "Refund amount must be positive and have no more than two decimal places."
+  ),
+
+  reason: z.string().trim().min(1).max(500),
+
+  idempotencyKey: z.string().trim().min(16).max(100)
+});
+
 function toCentavos(value) {
   const [whole, decimal = ""] = String(value).split(".");
   return Number(whole) * 100 +
@@ -46,6 +62,31 @@ async function audit(client, userId, action, description) {
      VALUES ($1, $2, $3)`,
     [userId, action, description]
   );
+}
+
+// GET NET PAYMENTS FOR AN ORDER
+// Completed payments less refunds.
+async function getNetPaid(client, orderId) {
+  const result = await client.query(
+    `SELECT
+       COALESCE(
+         SUM(p.amount - COALESCE(r.refunded_amount, 0)),
+         0
+       ) AS amount_paid
+     FROM payments p
+     LEFT JOIN (
+       SELECT
+         payment_id,
+         SUM(amount) AS refunded_amount
+       FROM payment_refunds
+       GROUP BY payment_id
+     ) r ON r.payment_id = p.id
+     WHERE p.order_id = $1
+       AND p.payment_status = 'completed'`,
+    [orderId]
+  );
+
+  return result.rows[0].amount_paid;
 }
 
 // RECALCULATE ORDER PAYMENT STATUS
@@ -62,21 +103,13 @@ async function updateOrderPaymentStatus(client, orderId) {
     throw new Error("Order not found while updating payment status.");
   }
 
-  const paidResult = await client.query(
-    `SELECT COALESCE(SUM(amount), 0) AS amount_paid
-     FROM payments
-     WHERE order_id = $1
-       AND payment_status = 'completed'`,
-    [orderId]
-  );
+  const amountPaid = await getNetPaid(client, orderId);
 
   const totalCentavos = toCentavos(
     orderResult.rows[0].total_amount
   );
 
-  const paidCentavos = toCentavos(
-    paidResult.rows[0].amount_paid
-  );
+  const paidCentavos = toCentavos(amountPaid);
 
   let paymentStatus = "unpaid";
 
@@ -104,7 +137,7 @@ async function updateOrderPaymentStatus(client, orderId) {
 
   return {
     ...updated.rows[0],
-    amount_paid: paidResult.rows[0].amount_paid,
+    amount_paid: amountPaid,
     outstanding_balance: (
       (totalCentavos - paidCentavos) / 100
     ).toFixed(2)
@@ -125,10 +158,22 @@ router.get("/", async (req, res, next) => {
          p.paid_at,
          p.void_reason,
          p.voided_at,
-         u.full_name AS recorded_by_name
+         u.full_name AS recorded_by_name,
+         COALESCE(r.refunded_total, 0) AS refunded_total,
+         GREATEST(
+           p.amount - COALESCE(r.refunded_total, 0),
+           0
+         ) AS refundable_balance
        FROM payments p
        JOIN orders o ON o.id = p.order_id
        LEFT JOIN users u ON u.id = p.recorded_by
+       LEFT JOIN (
+         SELECT
+           payment_id,
+           SUM(amount) AS refunded_total
+         FROM payment_refunds
+         GROUP BY payment_id
+       ) r ON r.payment_id = p.id
        ORDER BY p.paid_at DESC, p.id DESC`
     );
 
@@ -141,7 +186,7 @@ router.get("/", async (req, res, next) => {
   }
 });
 
-// GET PAYMENTS FOR ONE ORDER
+// GET PAYMENTS AND REFUNDS FOR ONE ORDER
 router.get("/order/:orderId", async (req, res, next) => {
   if (!/^[1-9]\d*$/.test(req.params.orderId)) {
     return res.status(400).json({
@@ -179,30 +224,54 @@ router.get("/order/:orderId", async (req, res, next) => {
          p.paid_at,
          p.void_reason,
          p.voided_at,
-         u.full_name AS recorded_by_name
+         u.full_name AS recorded_by_name,
+         COALESCE(r.refunded_total, 0) AS refunded_total,
+         GREATEST(
+           p.amount - COALESCE(r.refunded_total, 0),
+           0
+         ) AS refundable_balance
        FROM payments p
        LEFT JOIN users u ON u.id = p.recorded_by
+       LEFT JOIN (
+         SELECT
+           payment_id,
+           SUM(amount) AS refunded_total
+         FROM payment_refunds
+         GROUP BY payment_id
+       ) r ON r.payment_id = p.id
        WHERE p.order_id = $1
        ORDER BY p.paid_at DESC, p.id DESC`,
       [req.params.orderId]
     );
 
-    const paidResult = await pool.query(
-      `SELECT COALESCE(SUM(amount), 0) AS amount_paid
-       FROM payments
-       WHERE order_id = $1
-         AND payment_status = 'completed'`,
+    const refundResult = await pool.query(
+      `SELECT
+         r.id,
+         r.payment_id,
+         r.amount,
+         r.reason,
+         r.refunded_at,
+         u.full_name AS recorded_by_name
+       FROM payment_refunds r
+       JOIN payments p ON p.id = r.payment_id
+       LEFT JOIN users u ON u.id = r.recorded_by
+       WHERE p.order_id = $1
+       ORDER BY r.refunded_at DESC, r.id DESC`,
       [req.params.orderId]
     );
 
     const order = orderResult.rows[0];
-    const amountPaid = paidResult.rows[0].amount_paid;
+    const amountPaid = await getNetPaid(
+      pool,
+      req.params.orderId
+    );
 
     const totalCentavos = toCentavos(order.total_amount);
     const paidCentavos = toCentavos(amountPaid);
 
     res.json({
       success: true,
+
       order: {
         ...order,
         amount_paid: amountPaid,
@@ -210,7 +279,9 @@ router.get("/order/:orderId", async (req, res, next) => {
           (totalCentavos - paidCentavos) / 100
         ).toFixed(2)
       },
-      payments: paymentResult.rows
+
+      payments: paymentResult.rows,
+      refunds: refundResult.rows
     });
   } catch (error) {
     next(error);
@@ -313,20 +384,16 @@ router.post("/", async (req, res, next) => {
       });
     }
 
-    const paidResult = await client.query(
-      `SELECT COALESCE(SUM(amount), 0) AS amount_paid
-       FROM payments
-       WHERE order_id = $1
-         AND payment_status = 'completed'`,
-      [data.orderId]
+    const amountPaid = await getNetPaid(
+      client,
+      data.orderId
     );
 
     const totalCentavos = toCentavos(order.total_amount);
-    const paidCentavos = toCentavos(
-      paidResult.rows[0].amount_paid
-    );
+    const paidCentavos = toCentavos(amountPaid);
 
-    const outstandingCentavos = totalCentavos - paidCentavos;
+    const outstandingCentavos =
+      totalCentavos - paidCentavos;
 
     if (amountCentavos > outstandingCentavos) {
       await client.query("ROLLBACK");
@@ -400,6 +467,208 @@ router.post("/", async (req, res, next) => {
   }
 });
 
+// ISSUE A FULL OR PARTIAL REFUND — OWNER ONLY
+router.post("/:id/refund", async (req, res, next) => {
+  if (!/^[1-9]\d*$/.test(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid payment ID."
+    });
+  }
+
+  if (req.user.role !== "owner") {
+    return res.status(403).json({
+      success: false,
+      message: "Only the owner can issue refunds."
+    });
+  }
+
+  const validation = refundSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide a valid refund amount, reason, and request key."
+    });
+  }
+
+  const data = validation.data;
+  const refundCentavos = toCentavos(data.amount);
+
+  let client;
+
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    // CHECK WHETHER THIS REFUND REQUEST WAS ALREADY PROCESSED
+    const previous = await client.query(
+      `SELECT *
+       FROM payment_refunds
+       WHERE idempotency_key = $1`,
+      [data.idempotencyKey]
+    );
+
+    if (previous.rowCount) {
+      const refund = previous.rows[0];
+
+      const sameRequest =
+        String(refund.payment_id) === String(req.params.id) &&
+        toCentavos(refund.amount) === refundCentavos &&
+        refund.reason === data.reason;
+
+      await client.query("COMMIT");
+
+      if (!sameRequest) {
+        return res.status(409).json({
+          success: false,
+          message: "This refund request key has already been used for a different refund."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "This refund request was already processed.",
+        refund,
+        duplicateRequest: true
+      });
+    }
+
+    // FIND THE PAYMENT
+    const paymentResult = await client.query(
+      `SELECT *
+       FROM payments
+       WHERE id = $1
+       FOR UPDATE`,
+      [req.params.id]
+    );
+
+    if (!paymentResult.rowCount) {
+      await client.query("ROLLBACK");
+
+      return res.status(404).json({
+        success: false,
+        message: "Payment not found."
+      });
+    }
+
+    const payment = paymentResult.rows[0];
+
+    if (payment.payment_status !== "completed") {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message: "Only completed payments can be refunded."
+      });
+    }
+
+    // LOCK THE ASSOCIATED ORDER
+    const orderResult = await client.query(
+      `SELECT id, order_number
+       FROM orders
+       WHERE id = $1
+       FOR UPDATE`,
+      [payment.order_id]
+    );
+
+    if (!orderResult.rowCount) {
+      throw new Error("Associated order not found.");
+    }
+
+    const order = orderResult.rows[0];
+
+    // CALCULATE THE REMAINING REFUNDABLE AMOUNT
+    const refundedResult = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS refunded_total
+       FROM payment_refunds
+       WHERE payment_id = $1`,
+      [payment.id]
+    );
+
+    const refundedCentavos = toCentavos(
+      refundedResult.rows[0].refunded_total
+    );
+
+    const refundableCentavos =
+      toCentavos(payment.amount) - refundedCentavos;
+
+    if (refundCentavos > refundableCentavos) {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message: "Refund exceeds the remaining refundable amount.",
+        refundableBalance: (
+          refundableCentavos / 100
+        ).toFixed(2)
+      });
+    }
+
+    // SAVE THE REFUND
+    const refundResult = await client.query(
+      `INSERT INTO payment_refunds (
+         payment_id,
+         recorded_by,
+         amount,
+         reason,
+         idempotency_key
+       )
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [
+        payment.id,
+        req.user.id,
+        data.amount,
+        data.reason,
+        data.idempotencyKey
+      ]
+    );
+
+    const refund = refundResult.rows[0];
+
+    // RECALCULATE THE ORDER'S NET PAYMENT STATUS
+    const paymentSummary = await updateOrderPaymentStatus(
+      client,
+      payment.order_id
+    );
+
+    await audit(
+      client,
+      req.user.id,
+      "PAYMENT_REFUNDED",
+      `Refunded PHP ${data.amount} from payment ${payment.id} for order ${order.order_number}. Reason: ${data.reason}`
+    );
+
+    await client.query("COMMIT");
+
+    res.status(201).json({
+      success: true,
+      message: "Refund recorded successfully.",
+      refund,
+      orderPayment: paymentSummary,
+      refundableBalance: (
+        (refundableCentavos - refundCentavos) / 100
+      ).toFixed(2)
+    });
+  } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "This refund request may already have been processed. Please refresh the payment history before trying again."
+      });
+    }
+
+    next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
 // VOID A PAYMENT — OWNER ONLY
 router.post("/:id/void", async (req, res, next) => {
   if (!/^[1-9]\d*$/.test(req.params.id)) {
@@ -456,6 +725,24 @@ router.post("/:id/void", async (req, res, next) => {
       return res.status(409).json({
         success: false,
         message: "This payment has already been voided."
+      });
+    }
+
+    // A PAYMENT WITH REFUNDS MUST NOT ALSO BE VOIDED
+    const refundCheck = await client.query(
+      `SELECT 1
+       FROM payment_refunds
+       WHERE payment_id = $1
+       LIMIT 1`,
+      [payment.id]
+    );
+
+    if (refundCheck.rowCount) {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message: "A payment with refund records cannot be voided. Refunds and voids must remain separate."
       });
     }
 
