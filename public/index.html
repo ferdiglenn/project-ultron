@@ -20,9 +20,7 @@
   --line: #414141;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -30,21 +28,14 @@ body {
   font-family: Arial, sans-serif;
 }
 
-.hidden {
-  display: none !important;
-}
-
-/* SHARED BACKGROUND */
+.hidden { display: none !important; }
 
 .login-shell,
 #dashboardView {
   position: relative;
   isolation: isolate;
   background-image:
-    linear-gradient(
-      rgba(0, 0, 0, .78),
-      rgba(0, 0, 0, .86)
-    ),
+    linear-gradient(rgba(0, 0, 0, .78), rgba(0, 0, 0, .86)),
     url("/merchant-storefront-background.jpg");
   background-position: center;
   background-size: cover;
@@ -144,9 +135,7 @@ input:focus {
   transition: background .15s ease;
 }
 
-.primary:hover {
-  background: #383838;
-}
+.primary:hover { background: #383838; }
 
 .primary:disabled {
   opacity: .6;
@@ -164,9 +153,7 @@ input:focus {
   cursor: pointer;
 }
 
-.auth-link:hover {
-  text-decoration: underline;
-}
+.auth-link:hover { text-decoration: underline; }
 
 .message {
   min-height: 20px;
@@ -176,9 +163,7 @@ input:focus {
   line-height: 1.5;
 }
 
-.message.success {
-  color: #52715f;
-}
+.message.success { color: #52715f; }
 
 .auth-footer {
   margin-top: 28px;
@@ -261,9 +246,7 @@ input:focus {
   transition: background .15s ease;
 }
 
-.logout:hover {
-  background: #383838;
-}
+.logout:hover { background: #383838; }
 
 .logout:disabled {
   opacity: .6;
@@ -317,9 +300,7 @@ input:focus {
 
 /* MODULE SECTIONS */
 
-.section {
-  margin-top: 32px;
-}
+.section { margin-top: 32px; }
 
 .section-heading {
   display: flex;
@@ -349,7 +330,7 @@ input:focus {
   gap: 13px;
 }
 
-/* SOLID CHARCOAL MODULE BUTTONS */
+/* DASHBOARD MODULE BUTTONS */
 
 .module {
   position: relative;
@@ -363,10 +344,7 @@ input:focus {
   background: #242424;
   color: #ffffff;
   text-decoration: none;
-  transition:
-    background .15s ease,
-    border-color .15s ease,
-    transform .15s ease;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
 }
 
 .module:hover {
@@ -426,15 +404,11 @@ footer {
 /* RESPONSIVE */
 
 @media (max-width: 760px) {
-  .grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  .grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 480px) {
-  .login-card {
-    padding: 29px 23px;
-  }
+  .login-card { padding: 29px 23px; }
 
   .brand-logo-login {
     width: 170px;
@@ -451,13 +425,9 @@ footer {
     height: 32px;
   }
 
-  .top-actions {
-    gap: 6px;
-  }
+  .top-actions { gap: 6px; }
 
-  .user-chip {
-    display: none;
-  }
+  .user-chip { display: none; }
 
   .logout {
     padding: 8px 10px;
@@ -474,17 +444,10 @@ footer {
     flex-direction: column;
   }
 
-  .grid {
-    grid-template-columns: 1fr;
-  }
+  .grid { grid-template-columns: 1fr; }
+  .module { min-height: 122px; }
 
-  .module {
-    min-height: 122px;
-  }
-
-  .demo-note {
-    white-space: normal;
-  }
+  .demo-note { white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -521,22 +484,10 @@ footer {
 
       <form id="loginForm">
         <label for="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          autocomplete="username"
-          required
-          maxlength="50"
-        >
+        <input id="username" type="text" autocomplete="username" required maxlength="50">
 
         <label for="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          autocomplete="current-password"
-          required
-          maxlength="128"
-        >
+        <input id="password" type="password" autocomplete="current-password" required maxlength="128">
 
         <button id="loginButton" class="primary" type="submit">
           Sign in
@@ -547,8 +498,7 @@ footer {
         Forgot Password?
       </a>
 
-      <p id="loginMessage" class="message"
-         role="status" aria-live="polite"></p>
+      <p id="loginMessage" class="message" role="status" aria-live="polite"></p>
     </div>
 
     <!-- FORGOT PASSWORD -->
@@ -564,13 +514,7 @@ footer {
 
       <form id="forgotForm">
         <label for="recoveryEmail">Recovery Email</label>
-        <input
-          id="recoveryEmail"
-          type="email"
-          autocomplete="email"
-          maxlength="254"
-          required
-        >
+        <input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" required>
 
         <button id="forgotButton" class="primary" type="submit">
           Send Reset Link
@@ -581,12 +525,11 @@ footer {
         ← Back to Sign In
       </a>
 
-      <p id="forgotMessage" class="message"
-         role="status" aria-live="polite"></p>
+      <p id="forgotMessage" class="message" role="status" aria-live="polite"></p>
     </div>
 
     <div class="auth-footer">
-      MERCHANT · PROJECT ULTRON
+      MERCHANT
     </div>
 
   </section>
@@ -642,8 +585,6 @@ footer {
       </div>
     </section>
 
-    <!-- DAILY OPERATIONS -->
-
     <section class="section">
       <div class="section-heading">
         <h2>Daily Operations</h2>
@@ -675,8 +616,6 @@ footer {
 
       </div>
     </section>
-
-    <!-- MENU AND INVENTORY -->
 
     <section class="section">
       <div class="section-heading">
@@ -717,8 +656,6 @@ footer {
       </div>
     </section>
 
-    <!-- REPORTS AND ADMINISTRATION -->
-
     <section class="section">
       <div class="section-heading">
         <h2>Reports & Administration</h2>
@@ -752,7 +689,7 @@ footer {
     </section>
 
     <footer>
-      Merchant Sales and Inventory Management System · Project Ultron
+      Merchant Sales and Inventory Management System
     </footer>
 
   </main>
