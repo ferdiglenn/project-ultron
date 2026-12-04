@@ -345,6 +345,31 @@ input:focus {
   font-size: 18px;
 }
 
+/* ACCOUNT SETTINGS */
+
+.account-panel {
+  max-width: 560px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: white;
+}
+
+.account-panel h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.account-panel p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.account-panel .primary {
+  margin-top: 20px;
+}
+
 footer {
   margin-top: 40px;
   padding-top: 18px;
@@ -613,6 +638,68 @@ footer {
       </div>
     </section>
 
+    <!-- OWNER ACCOUNT SETTINGS -->
+
+    <section id="ownerPasswordSection" class="section owner-only">
+      <div class="section-heading">
+        <h2>Account Settings</h2>
+        <span>04 / Security</span>
+      </div>
+
+      <div class="account-panel">
+        <h3>Change Password</h3>
+
+        <p>
+          Update your owner account password. You will need to sign in
+          again after successfully changing it.
+        </p>
+
+        <form id="changePasswordForm">
+
+          <label for="currentPassword">Current Password</label>
+          <input
+            id="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+          >
+
+          <label for="newPassword">New Password</label>
+          <input
+            id="newPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="72"
+            required
+          >
+
+          <label for="confirmNewPassword">Confirm New Password</label>
+          <input
+            id="confirmNewPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="72"
+            required
+          >
+
+          <button
+            class="primary"
+            id="changePasswordButton"
+            type="submit"
+          >
+            Update Password
+          </button>
+
+        </form>
+
+        <p id="changePasswordMessage" class="message"
+           role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
     <footer>
       Merchant Sales and Inventory Management System · Project Ultron
     </footer>
@@ -630,12 +717,17 @@ const forgotPanel = document.getElementById("forgotPanel");
 
 const loginForm = document.getElementById("loginForm");
 const forgotForm = document.getElementById("forgotForm");
+const changePasswordForm = document.getElementById("changePasswordForm");
 
 const loginButton = document.getElementById("loginButton");
 const forgotButton = document.getElementById("forgotButton");
+const changePasswordButton =
+  document.getElementById("changePasswordButton");
 
 const loginMessage = document.getElementById("loginMessage");
 const forgotMessage = document.getElementById("forgotMessage");
+const changePasswordMessage =
+  document.getElementById("changePasswordMessage");
 
 
 async function request(url, options = {}) {
@@ -687,8 +779,8 @@ function showDashboard(user) {
   document.getElementById("userChip").textContent =
     (user.fullName || user.username) + " · " + user.role;
 
-  document.querySelectorAll(".owner-only").forEach(link => {
-    link.classList.toggle("hidden", user.role !== "owner");
+  document.querySelectorAll(".owner-only").forEach(element => {
+    element.classList.toggle("hidden", user.role !== "owner");
   });
 }
 
@@ -774,6 +866,86 @@ forgotForm.addEventListener("submit", async event => {
 });
 
 
+// CHANGE OWNER PASSWORD
+
+changePasswordForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const currentPassword =
+    document.getElementById("currentPassword").value;
+
+  const newPassword =
+    document.getElementById("newPassword").value;
+
+  const confirmNewPassword =
+    document.getElementById("confirmNewPassword").value;
+
+  changePasswordMessage.textContent = "";
+  changePasswordMessage.className = "message";
+
+  if (newPassword.length < 8) {
+    changePasswordMessage.textContent =
+      "Your new password must contain at least 8 characters.";
+    return;
+  }
+
+  if (newPassword.length > 72) {
+    changePasswordMessage.textContent =
+      "Your new password is too long.";
+    return;
+  }
+
+  if (newPassword !== confirmNewPassword) {
+    changePasswordMessage.textContent =
+      "Your new password and confirmation do not match.";
+    return;
+  }
+
+  if (currentPassword === newPassword) {
+    changePasswordMessage.textContent =
+      "Your new password must be different from your current password.";
+    return;
+  }
+
+  changePasswordButton.disabled = true;
+  changePasswordButton.textContent = "Updating...";
+
+  try {
+    const result = await request("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({
+        currentPassword,
+        newPassword
+      })
+    });
+
+    changePasswordMessage.className = "message success";
+    changePasswordMessage.textContent = result.message;
+
+    changePasswordForm.reset();
+
+    // The backend has revoked the owner's sessions
+    // and cleared the current session cookie.
+    dashboardView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+
+    showLoginPanel();
+
+    loginMessage.className = "message success";
+    loginMessage.textContent =
+      "Password changed successfully. Please sign in using your new password.";
+
+  } catch (error) {
+    changePasswordMessage.className = "message";
+    changePasswordMessage.textContent = error.message;
+
+  } finally {
+    changePasswordButton.disabled = false;
+    changePasswordButton.textContent = "Update Password";
+  }
+});
+
+
 // LOGOUT
 
 document.getElementById("logoutButton").addEventListener("click", async () => {
@@ -790,6 +962,7 @@ document.getElementById("logoutButton").addEventListener("click", async () => {
     loginView.classList.remove("hidden");
     showLoginPanel();
 
+    loginMessage.className = "message success";
     loginMessage.textContent = "You have signed out.";
 
   } catch (error) {
