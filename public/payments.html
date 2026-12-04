@@ -168,6 +168,34 @@
     .refund-detail {
       color: #6b7280;
       font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .refund-history {
+      margin-top: 10px;
+      padding: 12px;
+      background: #f8f9fa;
+      border: 1px solid #e5e7eb;
+      border-radius: 7px;
+    }
+
+    .refund-history-title {
+      font-weight: 700;
+      color: #222;
+      margin-bottom: 8px;
+    }
+
+    .refund-history-item {
+      padding: 9px 0;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .refund-history-item:first-child {
+      border-top: 0;
+    }
+
+    .refund-history-item strong {
+      color: #222;
     }
 
     .hidden { display: none !important; }
@@ -426,6 +454,129 @@
     }
   }
 
+  // LOAD REFUND HISTORY FOR EACH PAYMENT'S ORDER
+  async function loadRefundHistories(payments) {
+    if (currentUser?.role !== "owner") {
+      return {};
+    }
+
+    const orderIds = [
+      ...new Set(payments.map(payment => String(payment.order_id)))
+    ];
+
+    const histories = {};
+
+    await Promise.all(orderIds.map(async orderId => {
+      try {
+        const data = await api(
+          "/payments/order/" + encodeURIComponent(orderId)
+        );
+
+        histories[orderId] = data.refunds || [];
+      } catch (error) {
+        console.error(
+          "Could not load refund history for order " + orderId,
+          error
+        );
+
+        histories[orderId] = null;
+      }
+    }));
+
+    return histories;
+  }
+
+  // DISPLAY REFUND HISTORY UNDER THE CORRESPONDING PAYMENT
+  function createRefundHistory(payment, refunds) {
+    const detailRow = document.createElement("tr");
+    const detailCell = document.createElement("td");
+
+    detailCell.colSpan = 9;
+    detailCell.className = "refund-detail";
+
+    const refunded = Number(payment.refunded_total || 0);
+    const refundable = Number(
+      payment.refundable_balance ??
+      (Number(payment.amount) - refunded)
+    );
+
+    detailCell.textContent =
+      "Refunds recorded: ₱" + peso(refunded) +
+      " | Remaining refundable amount: ₱" +
+      peso(refundable);
+
+    if (currentUser?.role === "owner") {
+      const historyBox = document.createElement("div");
+      historyBox.className = "refund-history";
+
+      const title = document.createElement("div");
+      title.className = "refund-history-title";
+      title.textContent = "Refund History";
+
+      historyBox.appendChild(title);
+
+      if (refunds === null) {
+        const errorText = document.createElement("div");
+        errorText.textContent =
+          "Unable to load detailed refund history. Please refresh.";
+        historyBox.appendChild(errorText);
+
+      } else {
+        const paymentRefunds = refunds.filter(refund =>
+          String(refund.payment_id) === String(payment.id)
+        );
+
+        if (!paymentRefunds.length) {
+          const emptyText = document.createElement("div");
+          emptyText.textContent = "No detailed refund records found.";
+          historyBox.appendChild(emptyText);
+
+        } else {
+          paymentRefunds.forEach(refund => {
+            const item = document.createElement("div");
+            item.className = "refund-history-item";
+
+            const amount = document.createElement("div");
+            const amountStrong = document.createElement("strong");
+            amountStrong.textContent =
+              "Refund amount: ₱" + peso(refund.amount);
+            amount.appendChild(amountStrong);
+
+            const reason = document.createElement("div");
+            reason.textContent =
+              "Reason: " + (refund.reason || "Not specified");
+
+            const date = document.createElement("div");
+            date.textContent =
+              "Date and time: " +
+              (refund.refunded_at
+                ? new Date(refund.refunded_at).toLocaleString()
+                : "—");
+
+            const recordedBy = document.createElement("div");
+            recordedBy.textContent =
+              "Recorded by: " +
+              (refund.recorded_by_name || "Unknown");
+
+            item.append(
+              amount,
+              reason,
+              date,
+              recordedBy
+            );
+
+            historyBox.appendChild(item);
+          });
+        }
+      }
+
+      detailCell.appendChild(historyBox);
+    }
+
+    detailRow.appendChild(detailCell);
+    return detailRow;
+  }
+
   async function loadPayments() {
     const container = document.getElementById("payments");
     container.textContent = "Loading payment records...";
@@ -438,6 +589,11 @@
         container.textContent = "No payments recorded yet.";
         return;
       }
+
+      // Fetch detailed refund records for owners.
+      const refundHistories = await loadRefundHistories(
+        data.payments
+      );
 
       const table = document.createElement("table");
       const thead = document.createElement("thead");
@@ -539,17 +695,11 @@
         row.appendChild(actionCell);
 
         if (refunded > 0) {
-          const detailRow = document.createElement("tr");
-          const detailCell = document.createElement("td");
-          detailCell.colSpan = 9;
-          detailCell.className = "refund-detail";
-          detailCell.textContent =
-            "Refunds recorded: ₱" + peso(refunded) +
-            " | Remaining refundable amount: ₱" +
-            peso(refundable);
+          const refunds = refundHistories[String(payment.order_id)];
+          const detailRow = createRefundHistory(payment, refunds);
 
-          detailRow.appendChild(detailCell);
           tbody.append(row, detailRow);
+
         } else if (payment.payment_status === "voided") {
           const detailRow = document.createElement("tr");
           const detailCell = document.createElement("td");
@@ -560,6 +710,7 @@
 
           detailRow.appendChild(detailCell);
           tbody.append(row, detailRow);
+
         } else {
           tbody.appendChild(row);
         }
