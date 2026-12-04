@@ -195,6 +195,7 @@
         <label for="orderSource">Order Source</label>
         <select id="orderSource">
           <option value="dine_in">Dine-in</option>
+          <option value="takeout">Takeout</option>
           <option value="grab">Grab</option>
         </select>
       </div>
@@ -458,6 +459,12 @@
         return;
       }
 
+      const sourceLabels = {
+        dine_in: "Dine-in",
+        takeout: "Takeout",
+        grab: "Grab"
+      };
+
       data.orders.forEach(order => {
         const card = document.createElement("div");
         card.className = "order-card";
@@ -477,7 +484,7 @@
         const details = document.createElement("p");
         details.className = "muted";
         details.textContent =
-          order.order_source.replace("_", " ") + " · " +
+          (sourceLabels[order.order_source] || order.order_source) + " · " +
           order.order_type + " · " +
           order.total_quantity + " item(s) · " +
           new Date(order.created_at).toLocaleString();
@@ -572,7 +579,6 @@
     }
   }
 
-  // Explicit button event listeners.
   document
     .getElementById("createButton")
     .addEventListener("click", createOrder);
