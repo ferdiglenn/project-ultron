@@ -1,7 +1,6 @@
 
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const crypto = require("crypto");
 const rateLimit = require("express-rate-limit");
 const { z } = require("zod");
 
@@ -12,8 +11,7 @@ const {
   hashSessionToken,
   setSessionCookie,
   clearSessionCookie,
-  requireAuth,
-  requireRole
+  requireAuth
 } = require("./auth");
 
 const router = express.Router();
@@ -32,13 +30,6 @@ const loginLimiter = rateLimit({
     success: false,
     message: "Too many login attempts. Please try again later."
   }
-});
-
-const emailTestLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 3,
-  standardHeaders: "draft-7",
-  legacyHeaders: false
 });
 
 // LOGIN
@@ -183,76 +174,6 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     client.release();
   }
 });
-
-// TEMPORARY RESEND EMAIL TEST — OWNER ONLY
-router.post(
-  "/test-email",
-  requireAuth,
-  requireRole("owner"),
-  emailTestLimiter,
-  async (req, res, next) => {
-    try {
-      if (!process.env.RESEND_API_KEY) {
-        return res.status(503).json({
-          success: false,
-          message: "Email service is not configured."
-        });
-      }
-
-      const result = await query(
-        `SELECT email FROM users
-         WHERE id = $1
-           AND role = 'owner'
-           AND is_active = TRUE`,
-        [req.user.id]
-      );
-
-      const recipient = result.rows[0]?.email;
-
-      if (!recipient) {
-        return res.status(400).json({
-          success: false,
-          message: "No recovery email is configured."
-        });
-      }
-
-      const response = await fetch(
-        "https://api.resend.com/emails",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            from: "Project Ultron <onboarding@resend.dev>",
-            to: [recipient],
-            subject: "Project Ultron email delivery test",
-            text: "This is a test email from Project Ultron. Email delivery is working."
-          })
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        console.error("Resend error:", data);
-
-        return res.status(502).json({
-          success: false,
-          message: "The email provider could not send the test email."
-        });
-      }
-
-      return res.status(200).json({
-        success: true,
-        message: "Test email accepted by Resend."
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
-);
 
 // LOGOUT
 router.post("/logout", requireAuth, async (req, res, next) => {
