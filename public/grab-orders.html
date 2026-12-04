@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Merchant | GrabFood Orders</title>
+
   <style>
     * { box-sizing: border-box; }
 
@@ -31,6 +32,23 @@
     h2 { margin-top: 0; font-size: 19px; }
 
     .muted { color: #6b7280; font-size: 13px; }
+
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover {
+      background: #f5f7f4;
+    }
 
     .panel {
       background: white;
@@ -170,16 +188,18 @@
 
 <body>
 <main>
+
   <header>
+    <a href="/index.html" class="dashboard-button">
+      ← Back to Dashboard
+    </a>
+
     <div>
       <h1>GrabFood Orders</h1>
-      <p class="muted">Manually record and manage orders received through GrabFood.</p>
+      <p class="muted">
+        Manually record and manage orders received through GrabFood.
+      </p>
     </div>
-    <nav>
-      <a href="/orders.html">Order Management</a>
-      &nbsp; | &nbsp;
-      <a href="/payments.html">Payments</a>
-    </nav>
   </header>
 
   <div class="notice">
@@ -240,8 +260,11 @@
     <div class="order-heading">
       <div>
         <h2>GrabFood Order History</h2>
-        <p class="muted">Orders manually recorded in Project Ultron.</p>
+        <p class="muted">
+          Orders manually recorded in Project Ultron.
+        </p>
       </div>
+
       <button id="refreshButton" class="secondary" type="button">
         Refresh
       </button>
@@ -249,6 +272,7 @@
 
     <div id="orders">Loading Grab orders...</div>
   </section>
+
 </main>
 
 <script>
@@ -270,7 +294,7 @@
     const data = await response.json();
 
     if (response.status === 401) {
-      window.location.href = "/";
+      window.location.href = "/index.html";
       throw new Error("Please sign in again.");
     }
 
@@ -407,34 +431,37 @@
       return;
     }
 
-    // Prevent accidental duplicate entry within the currently loaded records.
-    const existingOrders = await api("/orders");
-    const duplicate = (existingOrders.orders || []).some(order =>
-      order.order_source === "grab" &&
-      String(order.grab_order_number).toLowerCase() === grabNumber.toLowerCase()
-    );
-
-    if (duplicate) {
-      showMessage(
-        "This Grab order number is already recorded. Please check the order history.",
-        "error"
-      );
-      return;
-    }
-
-    const payload = {
-      orderType: document.getElementById("orderType").value,
-      orderSource: "grab",
-      grabOrderNumber: grabNumber,
-      orderNotes: document.getElementById("orderNotes").value.trim(),
-      items
-    };
-
     isCreating = true;
     button.disabled = true;
-    button.textContent = "Recording Order...";
+    button.textContent = "Checking Order...";
 
     try {
+      const existingOrders = await api("/orders");
+
+      const duplicate = (existingOrders.orders || []).some(order =>
+        order.order_source === "grab" &&
+        String(order.grab_order_number || "").toLowerCase() ===
+          grabNumber.toLowerCase()
+      );
+
+      if (duplicate) {
+        showMessage(
+          "This Grab order number is already recorded. Please check the order history.",
+          "error"
+        );
+        return;
+      }
+
+      const payload = {
+        orderType: document.getElementById("orderType").value,
+        orderSource: "grab",
+        grabOrderNumber: grabNumber,
+        orderNotes: document.getElementById("orderNotes").value.trim(),
+        items
+      };
+
+      button.textContent = "Recording Order...";
+
       const result = await api("/orders", {
         method: "POST",
         body: JSON.stringify(payload)
@@ -460,8 +487,10 @@
 
       calculateTotal();
       await loadOrders();
+
     } catch (error) {
       showMessage(error.message, "error");
+
     } finally {
       isCreating = false;
       button.disabled = false;
@@ -475,6 +504,7 @@
 
     try {
       const data = await api("/orders");
+
       const grabOrders = (data.orders || []).filter(
         order => order.order_source === "grab"
       );
@@ -568,6 +598,7 @@
 
         container.appendChild(card);
       });
+
     } catch (error) {
       container.textContent = error.message;
     }
@@ -596,8 +627,10 @@
       );
 
       await loadOrders();
+
     } catch (error) {
       showMessage(error.message, "error");
+
     } finally {
       updatingOrders.delete(orderId);
     }
@@ -608,6 +641,7 @@
       await api("/auth/me");
       await loadMenu();
       await loadOrders();
+
     } catch (error) {
       showMessage(error.message, "error");
     }
@@ -623,5 +657,6 @@
 
   initialize();
 </script>
+
 </body>
 </html>
