@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Merchant | Order Management</title>
+
   <style>
     :root {
       font-family: Arial, sans-serif;
@@ -29,6 +30,23 @@
     h1 { margin: 0; font-size: 26px; }
     h2 { font-size: 19px; margin-top: 0; }
     .muted { color: #6b7280; font-size: 13px; }
+
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover {
+      background: #f5f7f4;
+    }
 
     .panel {
       background: white;
@@ -167,14 +185,19 @@
     }
   </style>
 </head>
+
 <body>
 <main>
+
   <header>
+    <a href="/index.html" class="dashboard-button">
+      ← Back to Dashboard
+    </a>
+
     <div>
       <h1>Order Management</h1>
       <p class="muted">Record and manage customer orders.</p>
     </div>
-    <a href="/" style="color:inherit">Back to Dashboard</a>
   </header>
 
   <div id="message" class="message"></div>
@@ -202,8 +225,11 @@
 
       <div class="field hidden" id="grabField">
         <label for="grabNumber">Grab Order Number</label>
-        <input id="grabNumber" maxlength="100"
-          placeholder="Enter Grab order number">
+        <input
+          id="grabNumber"
+          maxlength="100"
+          placeholder="Enter Grab order number"
+        >
       </div>
     </div>
 
@@ -212,8 +238,11 @@
 
     <div class="field" style="margin-top:18px">
       <label for="orderNotes">Order Notes / General Instructions</label>
-      <textarea id="orderNotes" maxlength="1000"
-        placeholder="Optional instructions for this order"></textarea>
+      <textarea
+        id="orderNotes"
+        maxlength="1000"
+        placeholder="Optional instructions for this order"
+      ></textarea>
     </div>
 
     <div class="total">
@@ -227,13 +256,16 @@
 
   <section class="panel">
     <h2>Order Records</h2>
+
     <button class="secondary" id="refreshOrdersButton" type="button">
       Refresh Orders
     </button>
+
     <div id="orders" style="margin-top:16px">
       Loading orders...
     </div>
   </section>
+
 </main>
 
 <script>
@@ -255,7 +287,7 @@
     const data = await response.json();
 
     if (response.status === 401) {
-      window.location.href = "/";
+      window.location.href = "/index.html";
       throw new Error("Please sign in again.");
     }
 
@@ -437,8 +469,10 @@
 
       calculateTotal();
       await loadOrders();
+
     } catch (error) {
       showMessage(error.message, "error");
+
     } finally {
       isCreatingOrder = false;
       button.disabled = false;
@@ -538,6 +572,7 @@
 
         container.appendChild(card);
       });
+
     } catch (error) {
       container.textContent = error.message;
     }
@@ -562,8 +597,10 @@
 
       showMessage("Order status updated successfully.");
       await loadOrders();
+
     } catch (error) {
       showMessage(error.message, "error");
+
     } finally {
       updatingOrders.delete(orderId);
     }
@@ -574,6 +611,7 @@
       await checkUser();
       await loadMenu();
       await loadOrders();
+
     } catch (error) {
       showMessage(error.message, "error");
     }
@@ -589,5 +627,6 @@
 
   initialize();
 </script>
+
 </body>
 </html>
