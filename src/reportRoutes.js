@@ -70,6 +70,8 @@ router.get("/sales", async (req, res, next) => {
 
   try {
     // SALES SUMMARY
+    // Gross sales are based on served orders.
+    // Refunds do not erase the original sale.
     const summaryResult = await pool.query(
       `SELECT
          COUNT(*)::int AS total_orders,
@@ -98,16 +100,35 @@ router.get("/sales", async (req, res, next) => {
       [startDate, endDate]
     );
 
-    // PAYMENTS COLLECTED
+    // PAYMENTS COLLECTED AND REFUNDS
     // Only completed payments count.
     // Voided payments are excluded.
+    // Refunds are deducted from completed payments.
     // Payments count even if the order is not yet served.
     const paymentsResult = await pool.query(
       `SELECT
-         COALESCE(SUM(p.amount), 0) AS payments_collected
+         COALESCE(SUM(p.amount), 0) AS total_payments,
+
+         COALESCE(
+           SUM(COALESCE(r.refunded_total, 0)), 0
+         ) AS refunds_issued,
+
+         COALESCE(
+           SUM(p.amount - COALESCE(r.refunded_total, 0)), 0
+         ) AS payments_collected
 
        FROM payments p
-       JOIN orders o ON o.id = p.order_id
+
+       JOIN orders o
+         ON o.id = p.order_id
+
+       LEFT JOIN (
+         SELECT
+           payment_id,
+           SUM(amount) AS refunded_total
+         FROM payment_refunds
+         GROUP BY payment_id
+       ) r ON r.payment_id = p.id
 
        WHERE p.payment_status = 'completed'
          AND (o.created_at AT TIME ZONE 'Asia/Manila')::date >= $1::date
@@ -160,7 +181,9 @@ router.get("/sales", async (req, res, next) => {
            SUM(oi.subtotal) AS product_revenue
 
          FROM order_items oi
-         JOIN orders o ON o.id = oi.order_id
+
+         JOIN orders o
+           ON o.id = oi.order_id
 
          WHERE o.preparation_status = 'served'
            AND (o.created_at AT TIME ZONE 'Asia/Manila')::date >= $1::date
@@ -193,11 +216,14 @@ router.get("/sales", async (req, res, next) => {
       period,
       startDate,
       endDate,
+
       summary: {
         ...summaryResult.rows[0],
-        payments_collected:
-          paymentsResult.rows[0].payments_collected
+        total_payments: paymentsResult.rows[0].total_payments,
+        refunds_issued: paymentsResult.rows[0].refunds_issued,
+        payments_collected: paymentsResult.rows[0].payments_collected
       },
+
       dailyBreakdown: dailyResult.rows,
       products,
       bestPerforming,
