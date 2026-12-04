@@ -345,6 +345,32 @@
     </section>
   </div>
 
+  <!-- SALES BY ORDER SOURCE -->
+  <section class="panel">
+    <h2>Sales by Order Source</h2>
+    <p class="muted" style="margin-bottom:14px">
+      Compare Dine-in, Takeout, and Grab orders for the selected period.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Order Source</th>
+            <th>Total Orders</th>
+            <th>Orders Served</th>
+            <th>Gross Sales</th>
+          </tr>
+        </thead>
+        <tbody id="sourceTable">
+          <tr>
+            <td colspan="4">Loading order sources...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <div class="chart-grid">
     <section class="panel">
       <h2>Sales Trend</h2>
@@ -583,6 +609,35 @@
       : `<tr><td colspan="4">No orders recorded for this period.</td></tr>`;
   }
 
+  // SALES BREAKDOWN BY ORDER SOURCE
+  function renderSourceBreakdown(rows) {
+    const labels = {
+      dine_in: "Dine-in",
+      takeout: "Takeout",
+      grab: "Grab"
+    };
+
+    const sources = ["dine_in", "takeout", "grab"];
+
+    const bySource = new Map(
+      (rows || []).map(row => [row.order_source, row])
+    );
+
+    document.getElementById("sourceTable").innerHTML =
+      sources.map(source => {
+        const row = bySource.get(source);
+
+        return `
+          <tr>
+            <td>${labels[source]}</td>
+            <td>${row ? Number(row.total_orders) : 0}</td>
+            <td>${row ? Number(row.served_orders) : 0}</td>
+            <td>${peso(row ? row.gross_sales : 0)}</td>
+          </tr>
+        `;
+      }).join("");
+  }
+
   function renderProductChart(products) {
     const container = document.getElementById("productChart");
 
@@ -742,6 +797,7 @@
 
       renderSummary(data);
       renderTables(data);
+      renderSourceBreakdown(data.sourceBreakdown || []);
       renderProductChart(data.products || []);
       renderSalesChart(data);
       renderDateRange(data);
