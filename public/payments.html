@@ -77,6 +77,7 @@
     button:disabled { opacity: .5; cursor: not-allowed; }
     button.secondary { background: #e5e7eb; color: #222; }
     button.danger { background: #b42318; }
+    button.refund { background: #9a6700; }
     button.small { padding: 7px 10px; font-size: 12px; }
 
     .summary {
@@ -135,7 +136,7 @@
 
     table {
       width: 100%;
-      min-width: 750px;
+      min-width: 950px;
       border-collapse: collapse;
     }
 
@@ -158,6 +159,17 @@
       margin-bottom: 16px;
     }
 
+    .action-buttons {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .refund-detail {
+      color: #6b7280;
+      font-size: 12px;
+    }
+
     .hidden { display: none !important; }
 
     @media (max-width: 650px) {
@@ -172,7 +184,7 @@
   <header>
     <div>
       <h1>Payment Management</h1>
-      <p class="muted">Record payments and monitor outstanding balances.</p>
+      <p class="muted">Record payments, monitor balances, and manage refunds.</p>
     </div>
     <a href="/" style="color:inherit">Back to Dashboard</a>
   </header>
@@ -202,7 +214,7 @@
           <strong id="orderTotal">₱0.00</strong>
         </div>
         <div class="summary-row">
-          <span>Amount paid</span>
+          <span>Amount paid (net of refunds)</span>
           <strong id="amountPaid">₱0.00</strong>
         </div>
         <div class="summary-row">
@@ -245,9 +257,17 @@
 
   <section>
     <h2>Payment History</h2>
+
+    <div class="notice">
+      Refunds can only be recorded by the owner. A refund reduces the
+      net amount collected but does not automatically restore ingredients
+      or inventory. Voiding and refunding are separate actions.
+    </div>
+
     <button id="refreshButton" class="secondary" type="button">
       Refresh Payments
     </button>
+
     <div id="payments" class="table-wrap" style="margin-top:16px">
       Loading payment records...
     </div>
@@ -263,8 +283,8 @@
   let currentBalance = 0;
   let isSubmitting = false;
 
-  // Reuse the same key when retrying the same payment request.
   let pendingPayment = null;
+  let pendingRefund = null;
 
   async function api(url, options = {}) {
     const response = await fetch(API + url, {
@@ -429,6 +449,8 @@
         "Amount",
         "Method",
         "Status",
+        "Refunded",
+        "Refundable",
         "Recorded by",
         "Action"
       ].forEach(label => {
@@ -463,15 +485,38 @@
         status.textContent = payment.payment_status;
         statusCell.replaceChildren(status);
 
+        const refunded = Number(payment.refunded_total || 0);
+        const refundable = Number(
+          payment.refundable_balance ??
+          (Number(payment.amount) - refunded)
+        );
+
+        addCell(row, "₱" + peso(refunded));
+        addCell(row, "₱" + peso(refundable));
         addCell(row, payment.recorded_by_name || "—");
 
         const actionCell = document.createElement("td");
+        const actions = document.createElement("div");
+        actions.className = "action-buttons";
 
         if (
           currentUser &&
           currentUser.role === "owner" &&
           payment.payment_status === "completed"
         ) {
+          if (refundable > 0) {
+            const refundButton = document.createElement("button");
+            refundButton.type = "button";
+            refundButton.textContent = "Refund";
+            refundButton.className = "refund small";
+
+            refundButton.addEventListener("click", () => {
+              refundPayment(payment, refundable);
+            });
+
+            actions.appendChild(refundButton);
+          }
+
           const voidButton = document.createElement("button");
           voidButton.type = "button";
           voidButton.textContent = "Void";
@@ -481,25 +526,39 @@
             voidPayment(payment);
           });
 
-          actionCell.appendChild(voidButton);
+          actions.appendChild(voidButton);
+        } else if (payment.payment_status === "voided") {
+          actions.textContent = "Voided";
+        } else if (refundable <= 0 && refunded > 0) {
+          actions.textContent = "Fully refunded";
         } else {
-          actionCell.textContent =
-            payment.payment_status === "voided"
-              ? "Voided"
-              : "—";
+          actions.textContent = "—";
         }
 
+        actionCell.appendChild(actions);
         row.appendChild(actionCell);
 
-        if (payment.payment_status === "voided") {
+        if (refunded > 0) {
           const detailRow = document.createElement("tr");
           const detailCell = document.createElement("td");
-          detailCell.colSpan = 7;
+          detailCell.colSpan = 9;
+          detailCell.className = "refund-detail";
+          detailCell.textContent =
+            "Refunds recorded: ₱" + peso(refunded) +
+            " | Remaining refundable amount: ₱" +
+            peso(refundable);
+
+          detailRow.appendChild(detailCell);
+          tbody.append(row, detailRow);
+        } else if (payment.payment_status === "voided") {
+          const detailRow = document.createElement("tr");
+          const detailCell = document.createElement("td");
+          detailCell.colSpan = 9;
           detailCell.className = "muted";
           detailCell.textContent =
             "Void reason: " + (payment.void_reason || "Not specified");
-          detailRow.appendChild(detailCell);
 
+          detailRow.appendChild(detailCell);
           tbody.append(row, detailRow);
         } else {
           tbody.appendChild(row);
@@ -577,7 +636,6 @@
         body: JSON.stringify(payload)
       });
 
-      // Clear the pending request only after confirmed success.
       pendingPayment = null;
 
       showMessage(
@@ -595,7 +653,6 @@
     } catch (error) {
       showMessage(error.message, "error");
 
-      // Keep the same idempotency key for a retry.
       await loadOrders();
       await loadPayments();
 
@@ -608,6 +665,133 @@
       button.textContent = "Record Payment";
       button.disabled =
         !selectedOrder || currentBalance <= 0;
+    }
+  }
+
+  async function refundPayment(payment, refundableBalance) {
+    if (currentUser?.role !== "owner") {
+      showMessage("Only the owner can issue refunds.", "error");
+      return;
+    }
+
+    if (refundableBalance <= 0) {
+      showMessage("This payment has no remaining refundable balance.", "error");
+      return;
+    }
+
+    if (!window.crypto || !window.crypto.randomUUID) {
+      showMessage(
+        "Your browser cannot generate a secure refund request key. Please use an updated browser.",
+        "error"
+      );
+      return;
+    }
+
+    const amountInput = prompt(
+      "Enter the refund amount in pesos.\n\n" +
+      "Maximum refundable amount: ₱" + peso(refundableBalance) +
+      "\n\nEnter the full amount for a full refund, or a smaller amount for a partial refund.",
+      refundableBalance.toFixed(2)
+    );
+
+    if (amountInput === null) return;
+
+    const amount = Number(amountInput.trim());
+
+    if (
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !Number.isInteger(amount * 100) ||
+      amount > refundableBalance
+    ) {
+      showMessage(
+        "Enter a valid refund amount that does not exceed ₱" +
+        peso(refundableBalance) + ".",
+        "error"
+      );
+      return;
+    }
+
+    const reasonInput = prompt(
+      "Enter the reason for this refund:"
+    );
+
+    if (reasonInput === null) return;
+
+    const reason = reasonInput.trim();
+
+    if (!reason || reason.length > 500) {
+      showMessage(
+        "A refund reason is required and must not exceed 500 characters.",
+        "error"
+      );
+      return;
+    }
+
+    const signature = [
+      payment.id,
+      amount.toFixed(2),
+      reason
+    ].join("|");
+
+    if (!pendingRefund || pendingRefund.signature !== signature) {
+      pendingRefund = {
+        signature,
+        key: window.crypto.randomUUID()
+      };
+    }
+
+    const confirmed = confirm(
+      "Confirm refund?\n\n" +
+      "Order: " + payment.order_number + "\n" +
+      "Original payment: ₱" + peso(payment.amount) + "\n" +
+      "Refund amount: ₱" + peso(amount) + "\n" +
+      "Reason: " + reason + "\n\n" +
+      "This will be recorded as an actual refund in the prototype."
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const result = await api(
+        "/payments/" + encodeURIComponent(payment.id) + "/refund",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            amount: amount.toFixed(2),
+            reason,
+            idempotencyKey: pendingRefund.key
+          })
+        }
+      );
+
+      pendingRefund = null;
+
+      showMessage(
+        result.message +
+        " Remaining refundable amount: ₱" +
+        peso(result.refundableBalance)
+      );
+
+      await loadPayments();
+      await loadOrders();
+
+      if (
+        document.getElementById("orderId").value ===
+        String(payment.order_id)
+      ) {
+        await loadSelectedOrder();
+      }
+
+    } catch (error) {
+      showMessage(
+        error.message +
+        " If you retry this same refund, use the same amount and reason.",
+        "error"
+      );
+
+      await loadPayments();
+      await loadOrders();
     }
   }
 
