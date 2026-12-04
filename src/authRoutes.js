@@ -12,7 +12,8 @@ const {
   hashSessionToken,
   setSessionCookie,
   clearSessionCookie,
-  requireAuth
+  requireAuth,
+  requireRole
 } = require("./auth");
 
 const router = express.Router();
@@ -29,6 +30,11 @@ const forgotPasswordSchema = z.object({
 const resetPasswordSchema = z.object({
   token: z.string().length(64),
   newPassword: z.string().min(8).max(128)
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(72)
 });
 
 const loginLimiter = rateLimit({
@@ -61,6 +67,17 @@ const resetPasswordLimiter = rateLimit({
   message: {
     success: false,
     message: "Too many reset attempts. Please try again later."
+  }
+});
+
+const changePasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password change attempts. Please try again later."
   }
 });
 
@@ -458,6 +475,131 @@ router.post(
       });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
+      next(error);
+    } finally {
+      client.release();
+    }
+  }
+);
+
+// CHANGE OWNER PASSWORD
+router.post(
+  "/change-password",
+  changePasswordLimiter,
+  requireAuth,
+  requireRole("owner"),
+  async (req, res, next) => {
+    const validation = changePasswordSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter your current password and a new password of at least 8 characters."
+      });
+    }
+
+    const { currentPassword, newPassword } = validation.data;
+
+    if (Buffer.byteLength(newPassword, "utf8") > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "New password is too long."
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Your new password must be different from your current password."
+      });
+    }
+
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const userResult = await client.query(
+        `SELECT id, password_hash
+         FROM users
+         WHERE id = $1
+           AND role = 'owner'
+           AND is_active = TRUE
+         FOR UPDATE`,
+        [req.user.id]
+      );
+
+      if (userResult.rowCount === 0) {
+        await client.query("ROLLBACK");
+
+        return res.status(403).json({
+          success: false,
+          message: "Owner account is unavailable."
+        });
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        currentPassword,
+        userResult.rows[0].password_hash
+      );
+
+      if (!passwordMatches) {
+        await client.query("ROLLBACK");
+
+        return res.status(401).json({
+          success: false,
+          message: "Your current password is incorrect."
+        });
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+
+      await client.query(
+        `UPDATE users
+         SET password_hash = $1,
+             failed_login_attempts = 0,
+             locked_until = NULL
+         WHERE id = $2`,
+        [passwordHash, req.user.id]
+      );
+
+      await client.query(
+        `UPDATE user_sessions
+         SET revoked_at = NOW()
+         WHERE user_id = $1
+           AND revoked_at IS NULL`,
+        [req.user.id]
+      );
+
+      await client.query(
+        `UPDATE password_reset_tokens
+         SET used_at = NOW()
+         WHERE user_id = $1
+           AND used_at IS NULL`,
+        [req.user.id]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (user_id, action, description)
+         VALUES ($1, $2, $3)`,
+        [
+          req.user.id,
+          "PASSWORD_CHANGED",
+          "Owner changed their password from the authenticated workspace."
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      clearSessionCookie(res);
+
+      return res.status(200).json({
+        success: true,
+        message: "Password changed successfully. Please sign in again using your new password."
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+
       next(error);
     } finally {
       client.release();
