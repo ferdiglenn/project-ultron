@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#173b32">
-<title>Merchant | Dashboard</title>
+<title>Merchant | Workspace</title>
 
 <style>
 :root {
@@ -13,8 +13,10 @@
   color: #1d2925;
   background: #f5f7f4;
   --green: #173b32;
+  --green-light: #e9f1ec;
   --muted: #718078;
   --line: #e3e9e4;
+  --white: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -26,24 +28,26 @@ body {
 
 .hidden { display: none !important; }
 
-/* LOGIN */
+/* AUTHENTICATION */
 
 .login-shell {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #f5f7f4;
+  background:
+    radial-gradient(circle at top left, #e7eee8, transparent 42%),
+    #f5f7f4;
 }
 
 .login-card {
   width: 100%;
-  max-width: 420px;
-  padding: 36px;
-  background: white;
+  max-width: 430px;
+  padding: 38px;
+  background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 22px;
-  box-shadow: 0 18px 55px #173b3214;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px #173b3210;
 }
 
 .brand-mark {
@@ -55,14 +59,15 @@ body {
   background: var(--green);
   color: white;
   font-weight: 800;
+  font-size: 20px;
 }
 
 .eyebrow {
-  margin: 22px 0 8px;
+  margin: 23px 0 9px;
   color: #628071;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: .16em;
+  letter-spacing: .17em;
   text-transform: uppercase;
 }
 
@@ -70,19 +75,20 @@ h1 {
   margin: 0;
   font-size: 30px;
   letter-spacing: -.045em;
+  line-height: 1.2;
 }
 
 .login-copy {
-  margin: 9px 0 26px;
+  margin: 11px 0 26px;
   color: var(--muted);
-  line-height: 1.6;
+  line-height: 1.65;
   font-size: 14px;
 }
 
 label {
   display: block;
-  margin: 16px 0 7px;
-  font-size: 13px;
+  margin: 17px 0 8px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -90,8 +96,12 @@ input {
   width: 100%;
   padding: 13px 14px;
   border: 1px solid #d9e1db;
-  border-radius: 10px;
+  border-radius: 9px;
   outline: none;
+  background: white;
+  color: #1d2925;
+  font: inherit;
+  font-size: 14px;
 }
 
 input:focus {
@@ -102,22 +112,54 @@ input:focus {
 .primary {
   width: 100%;
   margin-top: 22px;
-  padding: 13px;
+  padding: 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--green);
   color: white;
   font-weight: 750;
+  font-size: 13px;
+  cursor: pointer;
+  transition: .15s;
+}
+
+.primary:hover { background: #245343; }
+
+.primary:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.auth-link {
+  display: block;
+  margin-top: 18px;
+  color: var(--green);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.primary:disabled { opacity: .6; }
+.auth-link:hover { text-decoration: underline; }
 
 .message {
   min-height: 20px;
   margin: 15px 0 0;
   color: #a33d32;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.message.success { color: #26734d; }
+
+.auth-footer {
+  margin-top: 28px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+  color: #9aa69e;
+  font-size: 10px;
+  text-align: center;
 }
 
 /* DASHBOARD HEADER */
@@ -130,7 +172,7 @@ input:focus {
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  padding: 15px 4%;
+  padding: 14px 4%;
   background: #fffffff2;
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(12px);
@@ -139,14 +181,17 @@ input:focus {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
+  font-size: 12px;
   font-weight: 800;
+  letter-spacing: .06em;
 }
 
 .brand .brand-mark {
-  width: 38px;
-  height: 38px;
+  width: 37px;
+  height: 37px;
   border-radius: 11px;
+  font-size: 17px;
 }
 
 .top-actions {
@@ -160,7 +205,7 @@ input:focus {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: #53645b;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -169,16 +214,20 @@ input:focus {
   border: 1px solid var(--line);
   border-radius: 9px;
   background: white;
+  color: #43564b;
   cursor: pointer;
+  font-size: 12px;
   font-weight: 700;
 }
+
+.logout:hover { background: #f5f7f4; }
 
 /* DASHBOARD CONTENT */
 
 .content {
   width: min(1180px, calc(100% - 40px));
   margin: auto;
-  padding: 42px 0 60px;
+  padding: 43px 0 55px;
 }
 
 .welcome {
@@ -186,33 +235,35 @@ input:focus {
   justify-content: space-between;
   align-items: end;
   gap: 20px;
-  margin-bottom: 30px;
+  margin-bottom: 34px;
 }
 
-.welcome .eyebrow { margin: 0 0 9px; }
+.welcome .eyebrow { margin: 0 0 10px; }
 
 .welcome h1 {
   font-size: clamp(28px, 4vw, 39px);
 }
 
 .welcome p {
-  margin: 9px 0 0;
+  margin: 10px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
 .demo-note {
   padding: 10px 13px;
   border: 1px solid #dce8df;
-  border-radius: 10px;
+  border-radius: 9px;
   background: #f0f6f1;
   color: #557061;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  white-space: nowrap;
 }
 
-.section { margin-top: 30px; }
+.section { margin-top: 32px; }
 
 .section-heading {
   display: flex;
@@ -223,12 +274,13 @@ input:focus {
 
 .section-heading h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
+  letter-spacing: -.01em;
 }
 
 .section-heading span {
   color: #8a9890;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .1em;
@@ -237,66 +289,69 @@ input:focus {
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 13px;
 }
 
 .module {
   position: relative;
   display: flex;
-  min-height: 142px;
+  min-height: 145px;
   flex-direction: column;
   align-items: flex-start;
   padding: 19px;
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 13px;
   background: white;
   color: inherit;
   text-decoration: none;
-  transition: .16s;
+  transition: .16s ease;
 }
 
 .module:hover {
   transform: translateY(-2px);
   border-color: #b9cfc0;
-  box-shadow: 0 10px 26px #173b3212;
+  box-shadow: 0 9px 25px #173b3210;
 }
 
 .module-icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 35px;
+  height: 35px;
   margin-bottom: 15px;
-  border-radius: 11px;
-  background: #e9f1ec;
+  border-radius: 10px;
+  background: var(--green-light);
   color: var(--green);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
 }
 
-.module strong { font-size: 14px; }
+.module strong {
+  font-size: 13px;
+}
 
 .module small {
-  margin-top: 6px;
+  margin-top: 7px;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 11px;
+  line-height: 1.55;
 }
 
 .module .arrow {
   position: absolute;
-  top: 20px;
-  right: 18px;
+  top: 19px;
+  right: 17px;
   color: #94a49a;
   font-size: 18px;
 }
 
 footer {
-  margin-top: 38px;
-  padding-top: 17px;
+  margin-top: 40px;
+  padding-top: 18px;
   border-top: 1px solid var(--line);
   color: #8a9890;
-  font-size: 11px;
+  font-size: 10px;
+  text-align: center;
 }
 
 @media (max-width: 760px) {
@@ -304,61 +359,114 @@ footer {
 }
 
 @media (max-width: 480px) {
-  .login-card { padding: 27px 23px; }
+  .login-card { padding: 29px 23px; }
   .topbar { padding: 12px 15px; }
   .user-chip { display: none; }
+
   .content {
     width: calc(100% - 28px);
-    padding-top: 26px;
+    padding-top: 27px;
   }
+
   .welcome {
     align-items: flex-start;
     flex-direction: column;
   }
+
   .grid { grid-template-columns: 1fr; }
-  .module { min-height: 120px; }
+  .module { min-height: 122px; }
 }
 </style>
 </head>
 
 <body>
 
-<!-- LOGIN PAGE -->
+<!-- LOGIN -->
 
 <main id="loginView" class="login-shell">
+  <section class="login-card">
 
-<section class="login-card">
+    <div class="brand-mark">M</div>
 
-<div class="brand-mark">M</div>
+    <div id="loginPanel">
+      <p class="eyebrow">Sales & Inventory System</p>
+      <h1>Welcome to Merchant.</h1>
 
-<p class="eyebrow">Sales & Inventory System</p>
+      <p class="login-copy">
+        Sign in to access your workspace and manage daily operations.
+      </p>
 
-<h1>Welcome to Merchant.</h1>
+      <form id="loginForm">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          autocomplete="username"
+          required
+          maxlength="50"
+        >
 
-<p class="login-copy">
-Sign in to access your workspace and manage daily operations.
-</p>
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          maxlength="128"
+        >
 
-<form id="loginForm">
+        <button id="loginButton" class="primary" type="submit">
+          Sign in
+        </button>
+      </form>
 
-<label for="username">Username</label>
-<input id="username" type="text"
-autocomplete="username" required maxlength="50">
+      <a href="#" id="forgotLink" class="auth-link">
+        Forgot Password?
+      </a>
 
-<label for="password">Password</label>
-<input id="password" type="password"
-autocomplete="current-password" required maxlength="128">
+      <p id="loginMessage" class="message"
+         role="status" aria-live="polite"></p>
+    </div>
 
-<button id="loginButton" class="primary" type="submit">
-Sign in
-</button>
+    <!-- FORGOT PASSWORD -->
 
-</form>
+    <div id="forgotPanel" class="hidden">
+      <p class="eyebrow">Account Recovery</p>
+      <h1>Forgot your password?</h1>
 
-<p id="loginMessage" class="message"
-role="status" aria-live="polite"></p>
+      <p class="login-copy">
+        Enter the recovery email registered to your owner account.
+        If an eligible account matches, we'll send you a reset link.
+      </p>
 
-</section>
+      <form id="forgotForm">
+        <label for="recoveryEmail">Recovery Email</label>
+        <input
+          id="recoveryEmail"
+          type="email"
+          autocomplete="email"
+          maxlength="254"
+          required
+        >
+
+        <button id="forgotButton" class="primary" type="submit">
+          Send Reset Link
+        </button>
+      </form>
+
+      <a href="#" id="backToLogin" class="auth-link">
+        ← Back to Sign In
+      </a>
+
+      <p id="forgotMessage" class="message"
+         role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="auth-footer">
+      MERCHANT · PROJECT ULTRON
+    </div>
+
+  </section>
 </main>
 
 
@@ -366,175 +474,171 @@ role="status" aria-live="polite"></p>
 
 <div id="dashboardView" class="hidden">
 
-<header class="topbar">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <span>MERCHANT / WORKSPACE</span>
+    </div>
 
-<div class="brand">
-<div class="brand-mark">M</div>
-<span>MERCHANT / WORKSPACE</span>
-</div>
+    <div class="top-actions">
+      <span id="userChip" class="user-chip"></span>
+      <button id="logoutButton" class="logout" type="button">
+        Sign out
+      </button>
+    </div>
+  </header>
 
-<div class="top-actions">
-<span id="userChip" class="user-chip"></span>
-<button id="logoutButton" class="logout" type="button">
-Sign out
-</button>
-</div>
+  <main class="content">
 
-</header>
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">Your workspace</p>
+        <h1 id="welcomeTitle">Good day.</h1>
+        <p>
+          Choose a module below to continue managing Merchant's daily operations.
+        </p>
+      </div>
 
+      <div class="demo-note">
+        PROTOTYPE · SAMPLE DATA
+      </div>
+    </section>
 
-<main class="content">
+    <!-- DAILY OPERATIONS -->
 
-<section class="welcome">
+    <section class="section">
+      <div class="section-heading">
+        <h2>Daily Operations</h2>
+        <span>01 / Operations</span>
+      </div>
 
-<div>
-<p class="eyebrow">Your workspace</p>
-<h1 id="welcomeTitle">Good day.</h1>
-<p>
-Choose a module below to continue managing Merchant's daily operations.
-</p>
-</div>
+      <div class="grid">
 
-<div class="demo-note">
-PROTOTYPE · SAMPLE DATA
-</div>
+        <a class="module" href="/orders.html">
+          <span class="module-icon">↗</span>
+          <strong>Order Management</strong>
+          <small>Create orders, update preparation status, and manage cancellations.</small>
+          <span class="arrow">›</span>
+        </a>
 
-</section>
+        <a class="module" href="/grab-orders.html">
+          <span class="module-icon">G</span>
+          <strong>GrabFood Orders</strong>
+          <small>Record and process orders received through Grab.</small>
+          <span class="arrow">›</span>
+        </a>
 
+        <a class="module" href="/payments.html">
+          <span class="module-icon">₱</span>
+          <strong>Payments</strong>
+          <small>Record payments and monitor outstanding balances.</small>
+          <span class="arrow">›</span>
+        </a>
 
-<!-- DAILY OPERATIONS -->
+      </div>
+    </section>
 
-<section class="section">
+    <!-- MENU AND INVENTORY -->
 
-<div class="section-heading">
-<h2>Daily Operations</h2>
-<span>01 / Operations</span>
-</div>
+    <section class="section">
+      <div class="section-heading">
+        <h2>Menu & Inventory</h2>
+        <span>02 / Stock</span>
+      </div>
 
-<div class="grid">
+      <div class="grid">
 
-<a class="module" href="/orders.html">
-<span class="module-icon">↗</span>
-<strong>Order Management</strong>
-<small>Create orders, update preparation status, and manage cancellations.</small>
-<span class="arrow">›</span>
-</a>
+        <a class="module owner-only" href="/menu.html">
+          <span class="module-icon">▤</span>
+          <strong>Menu Management</strong>
+          <small>Maintain menu items, prices, and availability.</small>
+          <span class="arrow">›</span>
+        </a>
 
-<a class="module" href="/grab-orders.html">
-<span class="module-icon">G</span>
-<strong>GrabFood Orders</strong>
-<small>Record and process orders received through Grab.</small>
-<span class="arrow">›</span>
-</a>
+        <a class="module" href="/ingredients.html">
+          <span class="module-icon">◈</span>
+          <strong>Ingredient Management</strong>
+          <small>Manage ingredient records and stock thresholds.</small>
+          <span class="arrow">›</span>
+        </a>
 
-<a class="module" href="/payments.html">
-<span class="module-icon">₱</span>
-<strong>Payments</strong>
-<small>Record payments and monitor outstanding balances.</small>
-<span class="arrow">›</span>
-</a>
+        <a class="module owner-only" href="/recipes.html">
+          <span class="module-icon">≋</span>
+          <strong>Recipe Management</strong>
+          <small>Maintain standard recipes and ingredient quantities.</small>
+          <span class="arrow">›</span>
+        </a>
 
-</div>
-</section>
+        <a class="module" href="/inventory.html">
+          <span class="module-icon">▦</span>
+          <strong>Inventory Management</strong>
+          <small>Record purchases, usage, adjustments, batches, and spoilage.</small>
+          <span class="arrow">›</span>
+        </a>
 
+      </div>
+    </section>
 
-<!-- MENU AND INVENTORY -->
+    <!-- REPORTS AND ADMINISTRATION -->
 
-<section class="section">
+    <section class="section">
+      <div class="section-heading">
+        <h2>Reports & Administration</h2>
+        <span>03 / Insights</span>
+      </div>
 
-<div class="section-heading">
-<h2>Menu & Inventory</h2>
-<span>02 / Stock</span>
-</div>
+      <div class="grid">
 
-<div class="grid">
+        <a class="module" href="/sales-reports.html">
+          <span class="module-icon">⌁</span>
+          <strong>Sales Reports</strong>
+          <small>Review sales, quantities sold, cancellations, and unfinished orders.</small>
+          <span class="arrow">›</span>
+        </a>
 
-<a class="module owner-only" href="/menu.html">
-<span class="module-icon">▤</span>
-<strong>Menu Management</strong>
-<small>Maintain menu items, prices, and availability.</small>
-<span class="arrow">›</span>
-</a>
+        <a class="module" href="/inventory-reports.html">
+          <span class="module-icon">▥</span>
+          <strong>Inventory Reports</strong>
+          <small>Review stock levels and inventory activity.</small>
+          <span class="arrow">›</span>
+        </a>
 
-<a class="module" href="/ingredients.html">
-<span class="module-icon">◈</span>
-<strong>Ingredient Management</strong>
-<small>Manage ingredient records and stock thresholds.</small>
-<span class="arrow">›</span>
-</a>
+        <a class="module owner-only" href="/employees.html">
+          <span class="module-icon">♙</span>
+          <strong>Employee Management</strong>
+          <small>Manage employee accounts and access.</small>
+          <span class="arrow">›</span>
+        </a>
 
-<a class="module owner-only" href="/recipes.html">
-<span class="module-icon">≋</span>
-<strong>Recipe Management</strong>
-<small>Maintain standard recipes and ingredient quantities.</small>
-<span class="arrow">›</span>
-</a>
+      </div>
+    </section>
 
-<a class="module" href="/inventory.html">
-<span class="module-icon">▦</span>
-<strong>Inventory Management</strong>
-<small>Record purchases, usage, adjustments, batches, and spoilage.</small>
-<span class="arrow">›</span>
-</a>
+    <footer>
+      Merchant Sales and Inventory Management System · Project Ultron
+    </footer>
 
-</div>
-</section>
-
-
-<!-- REPORTS AND ADMINISTRATION -->
-
-<section class="section">
-
-<div class="section-heading">
-<h2>Reports & Administration</h2>
-<span>03 / Insights</span>
-</div>
-
-<div class="grid">
-
-<a class="module" href="/sales-reports.html">
-<span class="module-icon">⌁</span>
-<strong>Sales Reports</strong>
-<small>Review sales, quantities sold, cancellations, and unfinished orders.</small>
-<span class="arrow">›</span>
-</a>
-
-<a class="module" href="/inventory-reports.html">
-<span class="module-icon">▥</span>
-<strong>Inventory Reports</strong>
-<small>Review stock levels and inventory activity.</small>
-<span class="arrow">›</span>
-</a>
-
-<a class="module owner-only" href="/employees.html">
-<span class="module-icon">♙</span>
-<strong>Employee Management</strong>
-<small>Manage employee accounts and access.</small>
-<span class="arrow">›</span>
-</a>
-
-</div>
-</section>
-
-<footer>
-Merchant Sales and Inventory Management System · Project Ultron
-</footer>
-
-</main>
+  </main>
 </div>
 
 
 <script>
-
 const loginView = document.getElementById("loginView");
 const dashboardView = document.getElementById("dashboardView");
+
+const loginPanel = document.getElementById("loginPanel");
+const forgotPanel = document.getElementById("forgotPanel");
+
 const loginForm = document.getElementById("loginForm");
+const forgotForm = document.getElementById("forgotForm");
+
 const loginButton = document.getElementById("loginButton");
+const forgotButton = document.getElementById("forgotButton");
+
 const loginMessage = document.getElementById("loginMessage");
+const forgotMessage = document.getElementById("forgotMessage");
 
 
 async function request(url, options = {}) {
-
   const response = await fetch(url, {
     credentials: "same-origin",
     ...options,
@@ -554,8 +658,26 @@ async function request(url, options = {}) {
 }
 
 
-function showDashboard(user) {
+// SHOW LOGIN OR RECOVERY PANEL
 
+function showLoginPanel() {
+  forgotPanel.classList.add("hidden");
+  loginPanel.classList.remove("hidden");
+  forgotMessage.textContent = "";
+  loginMessage.textContent = "";
+}
+
+function showForgotPanel() {
+  loginPanel.classList.add("hidden");
+  forgotPanel.classList.remove("hidden");
+  forgotMessage.textContent = "";
+  forgotMessage.className = "message";
+}
+
+
+// SHOW DASHBOARD
+
+function showDashboard(user) {
   loginView.classList.add("hidden");
   dashboardView.classList.remove("hidden");
 
@@ -568,14 +690,25 @@ function showDashboard(user) {
   document.querySelectorAll(".owner-only").forEach(link => {
     link.classList.toggle("hidden", user.role !== "owner");
   });
-
 }
+
+
+// FORGOT PASSWORD NAVIGATION
+
+document.getElementById("forgotLink").addEventListener("click", event => {
+  event.preventDefault();
+  showForgotPanel();
+});
+
+document.getElementById("backToLogin").addEventListener("click", event => {
+  event.preventDefault();
+  showLoginPanel();
+});
 
 
 // LOGIN
 
 loginForm.addEventListener("submit", async event => {
-
   event.preventDefault();
 
   loginButton.disabled = true;
@@ -583,7 +716,6 @@ loginForm.addEventListener("submit", async event => {
   loginMessage.textContent = "";
 
   try {
-
     await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
@@ -598,28 +730,57 @@ loginForm.addEventListener("submit", async event => {
     loginForm.reset();
 
   } catch (error) {
-
     loginMessage.textContent = error.message;
 
   } finally {
-
     loginButton.disabled = false;
     loginButton.textContent = "Sign in";
-
   }
+});
 
+
+// FORGOT PASSWORD REQUEST
+
+forgotForm.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  forgotButton.disabled = true;
+  forgotButton.textContent = "Sending...";
+  forgotMessage.textContent = "";
+  forgotMessage.className = "message";
+
+  try {
+    const email =
+      document.getElementById("recoveryEmail").value.trim();
+
+    const result = await request("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+
+    forgotMessage.className = "message success";
+    forgotMessage.textContent = result.message;
+
+    forgotForm.reset();
+
+  } catch (error) {
+    forgotMessage.className = "message";
+    forgotMessage.textContent = error.message;
+
+  } finally {
+    forgotButton.disabled = false;
+    forgotButton.textContent = "Send Reset Link";
+  }
 });
 
 
 // LOGOUT
 
 document.getElementById("logoutButton").addEventListener("click", async () => {
-
   const button = document.getElementById("logoutButton");
   button.disabled = true;
 
   try {
-
     await request("/api/auth/logout", {
       method: "POST",
       body: JSON.stringify({})
@@ -627,27 +788,23 @@ document.getElementById("logoutButton").addEventListener("click", async () => {
 
     dashboardView.classList.add("hidden");
     loginView.classList.remove("hidden");
+    showLoginPanel();
+
     loginMessage.textContent = "You have signed out.";
 
   } catch (error) {
-
     window.alert(error.message);
 
   } finally {
-
     button.disabled = false;
-
   }
-
 });
 
 
 // CHECK EXISTING SESSION
 
 async function initialize() {
-
   try {
-
     const session = await request("/api/auth/me");
 
     if (session.user) {
@@ -655,16 +812,12 @@ async function initialize() {
     }
 
   } catch (_) {
-
     loginView.classList.remove("hidden");
     dashboardView.classList.add("hidden");
-
   }
-
 }
 
 initialize();
-
 </script>
 
 </body>
