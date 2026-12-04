@@ -22,7 +22,7 @@ function toCentavos(value) {
 
 const orderSchema = z.object({
   orderType: z.enum(["regular", "bulk"]),
-  orderSource: z.enum(["dine_in", "grab"]),
+  orderSource: z.enum(["dine_in", "takeout", "grab"]),
   grabOrderNumber: z.string().trim().min(1).max(100).optional(),
   orderNotes: z.string().trim().max(1000).optional(),
   items: z.array(
@@ -39,8 +39,8 @@ const orderSchema = z.object({
   data => data.orderSource !== "grab" || Boolean(data.grabOrderNumber),
   { message: "A Grab order number is required for Grab orders." }
 ).refine(
-  data => data.orderSource !== "dine_in" || !data.grabOrderNumber,
-  { message: "Dine-in orders cannot have a Grab order number." }
+  data => data.orderSource === "grab" || !data.grabOrderNumber,
+  { message: "Only Grab orders can have a Grab order number." }
 ).refine(data => {
   const ids = data.items.map(item => String(item.menuItemId));
   return new Set(ids).size === ids.length;
@@ -600,7 +600,7 @@ router.post("/", async (req, res, next) => {
       client,
       req.user.id,
       "ORDER_CREATED",
-      `Created order ${order.order_number} with total amount PHP ${totalAmount}`
+      `Created ${data.orderSource} order ${order.order_number} with total amount PHP ${totalAmount}`
     );
 
     await client.query("COMMIT");
