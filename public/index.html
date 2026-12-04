@@ -4,70 +4,90 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#173b32">
+<meta name="theme-color" content="#111111">
 <title>Merchant | Workspace</title>
 
 <style>
 :root {
   font-family: Arial, sans-serif;
-  color: #1d2925;
-  background: #f5f7f4;
-  --green: #173b32;
-  --green-light: #e9f1ec;
-  --muted: #718078;
-  --line: #e3e9e4;
+  color: #ffffff;
+  background: #111111;
+  --black: #111111;
+  --charcoal: #242424;
+  --charcoal-hover: #303030;
   --white: #ffffff;
+  --muted: #b8b8b8;
+  --line: #414141;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   min-height: 100vh;
+  font-family: Arial, sans-serif;
 }
 
-.hidden { display: none !important; }
+.hidden {
+  display: none !important;
+}
 
-/* AUTHENTICATION */
+/* SHARED BACKGROUND */
+
+.login-shell,
+#dashboardView {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    linear-gradient(
+      rgba(0, 0, 0, .78),
+      rgba(0, 0, 0, .86)
+    ),
+    url("/merchant-storefront-background.jpg");
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
 
 .login-shell {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at top left, #e7eee8, transparent 42%),
-    #f5f7f4;
 }
+
+/* LOGIN */
 
 .login-card {
   width: 100%;
   max-width: 430px;
-  padding: 38px;
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 20px 60px #173b3210;
+  padding: 34px;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 12px;
+  color: #202020;
+  box-shadow: 0 18px 55px rgba(0, 0, 0, .28);
 }
 
-.brand-mark {
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-  background: var(--green);
-  color: white;
-  font-weight: 800;
-  font-size: 20px;
+.brand-logo-login {
+  display: block;
+  width: 190px;
+  height: 57px;
+  object-fit: contain;
+  object-position: left center;
+  background: #111111;
+  border-radius: 5px;
 }
 
 .eyebrow {
   margin: 23px 0 9px;
-  color: #628071;
+  color: #777777;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: .17em;
+  letter-spacing: .16em;
   text-transform: uppercase;
 }
 
@@ -80,9 +100,9 @@ h1 {
 
 .login-copy {
   margin: 11px 0 26px;
-  color: var(--muted);
+  color: #777777;
   line-height: 1.65;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 label {
@@ -90,40 +110,43 @@ label {
   margin: 17px 0 8px;
   font-size: 12px;
   font-weight: 700;
+  color: #292929;
 }
 
 input {
   width: 100%;
   padding: 13px 14px;
-  border: 1px solid #d9e1db;
-  border-radius: 9px;
+  border: 1px solid #dedede;
+  border-radius: 8px;
   outline: none;
-  background: white;
-  color: #1d2925;
+  background: #ffffff;
+  color: #222222;
   font: inherit;
   font-size: 14px;
 }
 
 input:focus {
-  border-color: #638a78;
-  box-shadow: 0 0 0 3px #638a7824;
+  border-color: #777777;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, .07);
 }
 
 .primary {
   width: 100%;
   margin-top: 22px;
   padding: 14px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--green);
-  color: white;
-  font-weight: 750;
+  border: 1px solid #242424;
+  border-radius: 8px;
+  background: #242424;
+  color: #ffffff;
+  font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  transition: .15s;
+  transition: background .15s ease;
 }
 
-.primary:hover { background: #245343; }
+.primary:hover {
+  background: #383838;
+}
 
 .primary:disabled {
   opacity: .6;
@@ -133,7 +156,7 @@ input:focus {
 .auth-link {
   display: block;
   margin-top: 18px;
-  color: var(--green);
+  color: #555555;
   text-align: center;
   font-size: 12px;
   font-weight: 700;
@@ -141,7 +164,9 @@ input:focus {
   cursor: pointer;
 }
 
-.auth-link:hover { text-decoration: underline; }
+.auth-link:hover {
+  text-decoration: underline;
+}
 
 .message {
   min-height: 20px;
@@ -151,18 +176,26 @@ input:focus {
   line-height: 1.5;
 }
 
-.message.success { color: #26734d; }
+.message.success {
+  color: #52715f;
+}
 
 .auth-footer {
   margin-top: 28px;
   padding-top: 17px;
-  border-top: 1px solid var(--line);
-  color: #9aa69e;
+  border-top: 1px solid #eeeeee;
+  color: #999999;
   font-size: 10px;
   text-align: center;
+  letter-spacing: .04em;
 }
 
-/* DASHBOARD HEADER */
+/* DASHBOARD */
+
+#dashboardView {
+  min-height: 100vh;
+  color: #ffffff;
+}
 
 .topbar {
   position: sticky;
@@ -172,57 +205,70 @@ input:focus {
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  padding: 14px 4%;
-  background: #fffffff2;
-  border-bottom: 1px solid var(--line);
+  padding: 13px 4%;
+  background: rgba(15, 15, 15, .94);
+  border-bottom: 1px solid #333333;
   backdrop-filter: blur(12px);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  font-size: 12px;
+  gap: 12px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: .06em;
+  letter-spacing: .09em;
+  color: #ffffff;
 }
 
-.brand .brand-mark {
-  width: 37px;
-  height: 37px;
-  border-radius: 11px;
-  font-size: 17px;
+.brand-logo-dashboard {
+  display: block;
+  width: 125px;
+  height: 36px;
+  object-fit: contain;
+  object-position: left center;
+  background: #111111;
+  border-radius: 3px;
 }
 
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
 }
 
 .user-chip {
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: #53645b;
+  padding: 8px 11px;
+  border: 1px solid #414141;
+  border-radius: 7px;
+  color: #cccccc;
   font-size: 11px;
   font-weight: 700;
 }
 
 .logout {
   padding: 9px 13px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: white;
-  color: #43564b;
+  border: 1px solid #414141;
+  border-radius: 7px;
+  background: #242424;
+  color: #ffffff;
   cursor: pointer;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  transition: background .15s ease;
 }
 
-.logout:hover { background: #f5f7f4; }
+.logout:hover {
+  background: #383838;
+}
+
+.logout:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
 
 /* DASHBOARD CONTENT */
 
@@ -240,32 +286,40 @@ input:focus {
   margin-bottom: 34px;
 }
 
-.welcome .eyebrow { margin: 0 0 10px; }
+.welcome .eyebrow {
+  margin: 0 0 10px;
+  color: #bdbdbd;
+}
 
 .welcome h1 {
+  color: #ffffff;
   font-size: clamp(28px, 4vw, 39px);
 }
 
 .welcome p {
   margin: 10px 0 0;
-  color: var(--muted);
+  color: #c0c0c0;
   font-size: 13px;
   line-height: 1.6;
 }
 
 .demo-note {
   padding: 10px 13px;
-  border: 1px solid #dce8df;
-  border-radius: 9px;
-  background: #f0f6f1;
-  color: #557061;
+  border: 1px solid #484848;
+  border-radius: 7px;
+  background: rgba(30, 30, 30, .9);
+  color: #d0d0d0;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: .06em;
   white-space: nowrap;
 }
 
-.section { margin-top: 32px; }
+/* MODULE SECTIONS */
+
+.section {
+  margin-top: 32px;
+}
 
 .section-heading {
   display: flex;
@@ -276,12 +330,13 @@ input:focus {
 
 .section-heading h2 {
   margin: 0;
+  color: #ffffff;
   font-size: 14px;
   letter-spacing: -.01em;
 }
 
 .section-heading span {
-  color: #8a9890;
+  color: #aaaaaa;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -294,6 +349,8 @@ input:focus {
   gap: 13px;
 }
 
+/* SOLID CHARCOAL MODULE BUTTONS */
+
 .module {
   position: relative;
   display: flex;
@@ -301,18 +358,26 @@ input:focus {
   flex-direction: column;
   align-items: flex-start;
   padding: 19px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: white;
-  color: inherit;
+  border: 1px solid #414141;
+  border-radius: 9px;
+  background: #242424;
+  color: #ffffff;
   text-decoration: none;
-  transition: .16s ease;
+  transition:
+    background .15s ease,
+    border-color .15s ease,
+    transform .15s ease;
 }
 
 .module:hover {
   transform: translateY(-2px);
-  border-color: #b9cfc0;
-  box-shadow: 0 9px 25px #173b3210;
+  background: #303030;
+  border-color: #666666;
+}
+
+.module:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
 
 .module-icon {
@@ -321,20 +386,22 @@ input:focus {
   width: 35px;
   height: 35px;
   margin-bottom: 15px;
-  border-radius: 10px;
-  background: var(--green-light);
-  color: var(--green);
-  font-size: 16px;
-  font-weight: 800;
+  border: 1px solid #4a4a4a;
+  border-radius: 7px;
+  background: #303030;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .module strong {
+  color: #ffffff;
   font-size: 13px;
 }
 
 .module small {
   margin-top: 7px;
-  color: var(--muted);
+  color: #b5b5b5;
   font-size: 11px;
   line-height: 1.55;
 }
@@ -343,34 +410,54 @@ input:focus {
   position: absolute;
   top: 19px;
   right: 17px;
-  color: #94a49a;
+  color: #aaaaaa;
   font-size: 18px;
 }
 
 footer {
   margin-top: 40px;
   padding-top: 18px;
-  border-top: 1px solid var(--line);
-  color: #8a9890;
+  border-top: 1px solid rgba(255, 255, 255, .2);
+  color: #aaaaaa;
   font-size: 10px;
   text-align: center;
 }
 
+/* RESPONSIVE */
+
 @media (max-width: 760px) {
-  .grid { grid-template-columns: repeat(2, 1fr); }
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 480px) {
-  .login-card { padding: 29px 23px; }
+  .login-card {
+    padding: 29px 23px;
+  }
+
+  .brand-logo-login {
+    width: 170px;
+    height: 51px;
+  }
 
   .topbar {
-    padding: 12px 15px;
+    padding: 11px 13px;
     gap: 8px;
   }
 
-  .top-actions { gap: 7px; }
+  .brand-logo-dashboard {
+    width: 100px;
+    height: 32px;
+  }
 
-  .user-chip { display: none; }
+  .top-actions {
+    gap: 6px;
+  }
+
+  .user-chip {
+    display: none;
+  }
 
   .logout {
     padding: 8px 10px;
@@ -387,8 +474,26 @@ footer {
     flex-direction: column;
   }
 
-  .grid { grid-template-columns: 1fr; }
-  .module { min-height: 122px; }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .module {
+    min-height: 122px;
+  }
+
+  .demo-note {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 </style>
 </head>
@@ -400,7 +505,11 @@ footer {
 <main id="loginView" class="login-shell">
   <section class="login-card">
 
-    <div class="brand-mark">M</div>
+    <img
+      class="brand-logo-login"
+      src="/merchant-logo-crop.png"
+      alt="Merchant logo"
+    >
 
     <div id="loginPanel">
       <p class="eyebrow">Sales & Inventory System</p>
@@ -490,8 +599,12 @@ footer {
 
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">M</div>
-      <span>MERCHANT / WORKSPACE</span>
+      <img
+        class="brand-logo-dashboard"
+        src="/merchant-logo-crop.png"
+        alt="Merchant logo"
+      >
+      <span>/ WORKSPACE</span>
     </div>
 
     <div class="top-actions">
