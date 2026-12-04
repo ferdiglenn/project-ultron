@@ -27,6 +27,21 @@
       margin-bottom: 22px;
     }
 
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover { background: #f5f7f4; }
+
     h1 { font-size: 27px; margin: 0 0 6px; }
     h2 { font-size: 18px; margin: 0 0 16px; }
     p { margin: 0; }
@@ -248,6 +263,17 @@
 
     .movement-item strong { font-size: 19px; }
 
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 13px;
+    }
+
+    .status-row:last-child { border-bottom: none; }
+
     @media (max-width: 850px) {
       .summary-grid { grid-template-columns: repeat(2, 1fr); }
       .two-column { grid-template-columns: 1fr; }
@@ -270,7 +296,11 @@
 
   <header>
     <div>
-      <h1>Inventory Reports</h1>
+      <a href="/index.html" class="dashboard-button">
+        ← Back to Dashboard
+      </a>
+
+      <h1 style="margin-top:14px">Inventory Reports</h1>
       <p class="muted">Stock levels, ingredient consumption, and inventory movements.</p>
     </div>
 
@@ -279,7 +309,7 @@
       <a href="sales-reports.html">Sales Reports</a>
       <a href="orders.html">Orders</a>
       <a href="payments.html">Payments</a>
-      <a href="/">Home</a>
+      <a href="/index.html">Home</a>
     </nav>
   </header>
 
@@ -544,7 +574,7 @@
     const data = await response.json();
 
     if (response.status === 401) {
-      window.location.href = "/";
+      window.location.href = "/index.html";
       throw new Error("Please sign in again.");
     }
 
