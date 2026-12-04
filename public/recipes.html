@@ -5,8 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Merchant | Recipe Management</title>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       padding: 24px;
@@ -14,9 +16,40 @@
       background: #f5f6f7;
       color: #222;
     }
-    .container { max-width: 1000px; margin: auto; }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover {
+      background: #f5f7f4;
+    }
+
     h1 { margin-bottom: 6px; }
-    .muted { color: #666; font-size: 14px; }
+
+    .muted {
+      color: #666;
+      font-size: 14px;
+    }
+
     .panel {
       background: white;
       border: 1px solid #ddd;
@@ -24,12 +57,14 @@
       padding: 20px;
       margin-top: 20px;
     }
+
     label {
       display: block;
       margin: 12px 0 6px;
       font-size: 14px;
       font-weight: bold;
     }
+
     input, select, button {
       width: 100%;
       padding: 11px;
@@ -37,6 +72,7 @@
       border-radius: 5px;
       font-size: 15px;
     }
+
     button {
       cursor: pointer;
       background: #222;
@@ -44,9 +80,11 @@
       border: none;
       margin-top: 12px;
     }
+
     button.secondary { background: #555; }
     button.danger { background: #a32d2d; }
     button:disabled { opacity: .5; cursor: not-allowed; }
+
     .ingredient-row {
       display: grid;
       grid-template-columns: 2fr 1fr auto;
@@ -54,30 +92,48 @@
       align-items: end;
       margin-top: 12px;
     }
+
     .ingredient-row button { margin: 0; }
+
     .recipe {
       border-top: 1px solid #ddd;
       padding: 15px 0;
     }
+
     .actions {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
     }
+
     .actions button { width: auto; }
-    .message { margin-top: 12px; font-size: 14px; }
+
+    .message {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
     .error { color: #b42318; }
     .success { color: #18753c; }
+
     @media (max-width: 600px) {
       body { padding: 14px; }
       .ingredient-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
+
 <body>
 <div class="container">
-  <h1>Recipe Management</h1>
-  <p class="muted">Manage standard ingredient quantities for each menu item.</p>
+
+  <header>
+    <a href="/index.html" class="dashboard-button">
+      ← Back to Dashboard
+    </a>
+
+    <h1>Recipe Management</h1>
+    <p class="muted">Manage standard ingredient quantities for each menu item.</p>
+  </header>
 
   <div id="message" class="message"></div>
 
@@ -126,6 +182,11 @@ async function api(url, options = {}) {
   });
 
   const data = await response.json();
+
+  if (response.status === 401) {
+    window.location.href = "/index.html";
+    throw new Error("Please sign in again.");
+  }
 
   if (!response.ok || !data.success) {
     throw new Error(data.message || "Request failed.");
