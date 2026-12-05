@@ -128,24 +128,23 @@ input:focus {
 }
 
 .password-field input {
-  padding-right: 52px;
+  padding-right: 48px;
 }
 
 .password-toggle {
   position: absolute;
   top: 50%;
-  right: 12px;
+  right: 11px;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: #666666;
-  font-size: 17px;
   cursor: pointer;
 }
 
@@ -157,6 +156,12 @@ input:focus {
 .password-toggle:focus-visible {
   outline: 2px solid #777777;
   outline-offset: 2px;
+}
+
+.password-toggle svg {
+  display: block;
+  width: 19px;
+  height: 19px;
 }
 
 .primary {
@@ -525,8 +530,15 @@ footer {
         <input id="username" type="text" autocomplete="username" required maxlength="50">
 
         <label for="password">Password</label>
+
         <div class="password-field">
-          <input id="password" type="password" autocomplete="current-password" required maxlength="128">
+          <input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+          >
 
           <button
             id="togglePassword"
@@ -535,7 +547,22 @@ footer {
             aria-label="Show password"
             aria-pressed="false"
             title="Show password"
-          >◉</button>
+          >
+            <svg
+              id="eyeIcon"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
         </div>
 
         <button id="loginButton" class="primary" type="submit">
@@ -763,6 +790,7 @@ const forgotMessage = document.getElementById("forgotMessage");
 
 const passwordInput = document.getElementById("password");
 const togglePassword = document.getElementById("togglePassword");
+const eyeIcon = document.getElementById("eyeIcon");
 
 
 async function request(url, options = {}) {
@@ -785,16 +813,47 @@ async function request(url, options = {}) {
 }
 
 
+// EYE ICONS
+
+const eyeOpen = `
+  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/>
+  <circle cx="12" cy="12" r="3"/>
+`;
+
+const eyeClosed = `
+  <path d="M3 3l18 18"/>
+  <path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-4 4.8"/>
+  <path d="M6.6 6.6C3.6 8.5 2 12 2 12s3.6 7 10 7c1.3 0 2.5-.3 3.6-.8"/>
+`;
+
+
 // SHOW OR HIDE PASSWORD
+
+function resetPasswordVisibility() {
+  passwordInput.type = "password";
+  eyeIcon.innerHTML = eyeOpen;
+
+  togglePassword.setAttribute("aria-label", "Show password");
+  togglePassword.setAttribute("title", "Show password");
+  togglePassword.setAttribute("aria-pressed", "false");
+}
 
 togglePassword.addEventListener("click", () => {
   const isHidden = passwordInput.type === "password";
 
   passwordInput.type = isHidden ? "text" : "password";
+  eyeIcon.innerHTML = isHidden ? eyeClosed : eyeOpen;
 
-  togglePassword.textContent = isHidden ? "◎" : "◉";
-  togglePassword.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
-  togglePassword.setAttribute("title", isHidden ? "Hide password" : "Show password");
+  togglePassword.setAttribute(
+    "aria-label",
+    isHidden ? "Hide password" : "Show password"
+  );
+
+  togglePassword.setAttribute(
+    "title",
+    isHidden ? "Hide password" : "Show password"
+  );
+
   togglePassword.setAttribute("aria-pressed", String(isHidden));
 });
 
@@ -873,12 +932,7 @@ loginForm.addEventListener("submit", async event => {
 
     showDashboard(session.user);
     loginForm.reset();
-
-    passwordInput.type = "password";
-    togglePassword.textContent = "◉";
-    togglePassword.setAttribute("aria-label", "Show password");
-    togglePassword.setAttribute("title", "Show password");
-    togglePassword.setAttribute("aria-pressed", "false");
+    resetPasswordVisibility();
 
   } catch (error) {
     loginMessage.textContent = error.message;
