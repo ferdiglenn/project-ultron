@@ -29,6 +29,7 @@
 
     h1 { margin: 0; font-size: 26px; }
     h2 { font-size: 19px; margin-top: 0; }
+    h3 { font-size: 15px; margin: 0; }
     .muted { color: #6b7280; font-size: 13px; }
 
     .dashboard-button {
@@ -44,9 +45,7 @@
       white-space: nowrap;
     }
 
-    .dashboard-button:hover {
-      background: #f5f7f4;
-    }
+    .dashboard-button:hover { background: #f5f7f4; }
 
     .panel {
       background: white;
@@ -126,11 +125,21 @@
       padding: 16px;
       border-radius: 9px;
       margin-bottom: 12px;
+      background: #fff;
+    }
+
+    .order-card.active-order {
+      border-left: 4px solid #d97706;
+    }
+
+    .order-card.preparing-order {
+      border-left: 4px solid #2563eb;
     }
 
     .order-heading {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
       gap: 8px;
     }
@@ -138,10 +147,43 @@
     .status {
       display: inline-block;
       background: #f3f4f6;
+      color: #374151;
       padding: 5px 9px;
       border-radius: 20px;
       font-size: 12px;
       text-transform: capitalize;
+    }
+
+    .status.pending,
+    .status.unserved {
+      background: #fff1db;
+      color: #9a5800;
+    }
+
+    .status.preparing {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .status.served {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.cancelled {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .waiting-time {
+      margin-top: 8px;
+      color: #9a5800;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .preparing-order .waiting-time {
+      color: #1d4ed8;
     }
 
     .total {
@@ -175,6 +217,47 @@
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 12px;
+    }
+
+    .section-description {
+      margin: -10px 0 16px;
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .active-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 25px;
+      height: 25px;
+      margin-left: 6px;
+      padding: 0 8px;
+      border-radius: 20px;
+      background: #fff1db;
+      color: #9a5800;
+      font-size: 12px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+
+    .empty-state {
+      padding: 22px;
+      border: 1px dashed #d1d5db;
+      border-radius: 9px;
+      color: #6b7280;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .records-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
     }
 
     .hidden { display: none !important; }
@@ -255,14 +338,36 @@
   </section>
 
   <section class="panel">
-    <h2>Order Records</h2>
+    <div class="records-heading">
+      <div>
+        <h2 style="margin-bottom:5px">
+          Active Orders
+          <span id="activeCount" class="active-count">0</span>
+        </h2>
+        <p class="section-description">
+          Unserved orders appear first, followed by preparing orders.
+          Oldest orders are displayed first within each group.
+        </p>
+      </div>
 
-    <button class="secondary" id="refreshOrdersButton" type="button">
-      Refresh Orders
-    </button>
+      <button class="secondary" id="refreshOrdersButton" type="button">
+        Refresh Orders
+      </button>
+    </div>
 
-    <div id="orders" style="margin-top:16px">
-      Loading orders...
+    <div id="activeOrders">
+      Loading active orders...
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Order History</h2>
+    <p class="section-description">
+      Served and cancelled orders are kept here for reference.
+    </p>
+
+    <div id="orders">
+      Loading order history...
     </div>
   </section>
 
@@ -272,7 +377,9 @@
   const API = "/api";
   let menuItems = [];
   let isCreatingOrder = false;
+  let isLoadingOrders = false;
   let updatingOrders = new Set();
+  let lastOrders = [];
 
   async function api(url, options = {}) {
     const response = await fetch(API + url, {
@@ -284,7 +391,7 @@
       }
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (response.status === 401) {
       window.location.href = "/index.html";
@@ -480,101 +587,239 @@
     }
   }
 
+  function normalizedStatus(order) {
+    return String(order.preparation_status || "").toLowerCase().trim();
+  }
+
+  function isUnserved(order) {
+    const status = normalizedStatus(order);
+    return status === "pending" || status === "unserved";
+  }
+
+  function isPreparing(order) {
+    return normalizedStatus(order) === "preparing";
+  }
+
+  function isActive(order) {
+    return isUnserved(order) || isPreparing(order);
+  }
+
+  function getCreatedTime(order) {
+    const timestamp = new Date(order.created_at).getTime();
+    return Number.isFinite(timestamp) ? timestamp : 0;
+  }
+
+  function sortOldestFirst(a, b) {
+    return getCreatedTime(a) - getCreatedTime(b);
+  }
+
+  function sortNewestFirst(a, b) {
+    return getCreatedTime(b) - getCreatedTime(a);
+  }
+
+  function formatWaitingTime(order) {
+    const created = getCreatedTime(order);
+
+    if (!created) return "Waiting time unavailable";
+
+    const elapsedMinutes = Math.max(
+      0,
+      Math.floor((Date.now() - created) / 60000)
+    );
+
+    if (elapsedMinutes < 1) return "Just received";
+
+    if (elapsedMinutes < 60) {
+      return "Waiting for " + elapsedMinutes + " minute" +
+        (elapsedMinutes === 1 ? "" : "s");
+    }
+
+    const hours = Math.floor(elapsedMinutes / 60);
+    const minutes = elapsedMinutes % 60;
+
+    return "Waiting for " + hours + "h " + minutes + "m";
+  }
+
+  function formatStatus(status) {
+    const value = String(status || "unknown").toLowerCase();
+
+    if (value === "pending" || value === "unserved") {
+      return "Unserved";
+    }
+
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+
+  function createOrderCard(order, active = false) {
+    const card = document.createElement("div");
+    card.className = "order-card";
+
+    if (active) {
+      card.classList.add(
+        isPreparing(order) ? "preparing-order" : "active-order"
+      );
+    }
+
+    const heading = document.createElement("div");
+    heading.className = "order-heading";
+
+    const number = document.createElement("strong");
+    number.textContent = order.order_number;
+
+    const status = document.createElement("span");
+    status.className = "status " + normalizedStatus(order);
+    status.textContent = formatStatus(order.preparation_status);
+
+    heading.append(number, status);
+
+    const details = document.createElement("p");
+    details.className = "muted";
+
+    const sourceLabels = {
+      dine_in: "Dine-in",
+      takeout: "Takeout",
+      grab: "Grab"
+    };
+
+    details.textContent =
+      (sourceLabels[order.order_source] || order.order_source) + " · " +
+      order.order_type + " · " +
+      order.total_quantity + " item(s) · " +
+      new Date(order.created_at).toLocaleString();
+
+    const amount = document.createElement("p");
+    const amountStrong = document.createElement("strong");
+    amountStrong.textContent = "Total: ₱" + peso(order.total_amount);
+    amount.appendChild(amountStrong);
+
+    const payment = document.createElement("p");
+    payment.className = "muted";
+    payment.textContent = "Payment: " + order.payment_status;
+
+    card.append(heading, details, amount, payment);
+
+    if (active) {
+      const waiting = document.createElement("div");
+      waiting.className = "waiting-time";
+      waiting.textContent = formatWaitingTime(order);
+      card.appendChild(waiting);
+    }
+
+    if (
+      order.preparation_status !== "served" &&
+      order.preparation_status !== "cancelled"
+    ) {
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      if (isUnserved(order)) {
+        const prepare = document.createElement("button");
+        prepare.type = "button";
+        prepare.textContent = "Start Preparing";
+        prepare.addEventListener("click", () => {
+          updateStatus(order.id, "preparing");
+        });
+        actions.appendChild(prepare);
+      }
+
+      const serve = document.createElement("button");
+      serve.type = "button";
+      serve.textContent = "Mark as Served";
+      serve.addEventListener("click", () => {
+        updateStatus(order.id, "served");
+      });
+      actions.appendChild(serve);
+
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "Cancel Order";
+      cancel.className = "danger";
+
+      cancel.addEventListener("click", () => {
+        const reason = prompt("Enter the reason for cancellation:");
+
+        if (reason && reason.trim()) {
+          updateStatus(order.id, "cancelled", reason.trim());
+        }
+      });
+
+      actions.appendChild(cancel);
+      card.appendChild(actions);
+    }
+
+    return card;
+  }
+
+  function renderOrders(orders) {
+    const activeContainer = document.getElementById("activeOrders");
+    const historyContainer = document.getElementById("orders");
+    const count = document.getElementById("activeCount");
+
+    activeContainer.innerHTML = "";
+    historyContainer.innerHTML = "";
+
+    const activeOrders = orders
+      .filter(isActive)
+      .sort((a, b) => {
+        const aPriority = isUnserved(a) ? 0 : 1;
+        const bPriority = isUnserved(b) ? 0 : 1;
+
+        if (aPriority !== bPriority) {
+          return aPriority - bPriority;
+        }
+
+        return sortOldestFirst(a, b);
+      });
+
+    const historyOrders = orders
+      .filter(order => !isActive(order))
+      .sort(sortNewestFirst);
+
+    count.textContent = activeOrders.length;
+
+    if (!activeOrders.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "No unserved or preparing orders right now.";
+      activeContainer.appendChild(empty);
+    } else {
+      activeOrders.forEach(order => {
+        activeContainer.appendChild(createOrderCard(order, true));
+      });
+    }
+
+    if (!historyOrders.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "No served or cancelled orders yet.";
+      historyContainer.appendChild(empty);
+    } else {
+      historyOrders.forEach(order => {
+        historyContainer.appendChild(createOrderCard(order, false));
+      });
+    }
+  }
+
   async function loadOrders() {
-    const container = document.getElementById("orders");
-    container.textContent = "Loading orders...";
+    if (isLoadingOrders) return;
+
+    isLoadingOrders = true;
+
+    const refreshButton = document.getElementById("refreshOrdersButton");
+    refreshButton.disabled = true;
 
     try {
       const data = await api("/orders");
-      container.innerHTML = "";
-
-      if (!data.orders.length) {
-        container.textContent = "No orders recorded yet.";
-        return;
-      }
-
-      const sourceLabels = {
-        dine_in: "Dine-in",
-        takeout: "Takeout",
-        grab: "Grab"
-      };
-
-      data.orders.forEach(order => {
-        const card = document.createElement("div");
-        card.className = "order-card";
-
-        const heading = document.createElement("div");
-        heading.className = "order-heading";
-
-        const number = document.createElement("strong");
-        number.textContent = order.order_number;
-
-        const status = document.createElement("span");
-        status.className = "status";
-        status.textContent = order.preparation_status;
-
-        heading.append(number, status);
-
-        const details = document.createElement("p");
-        details.className = "muted";
-        details.textContent =
-          (sourceLabels[order.order_source] || order.order_source) + " · " +
-          order.order_type + " · " +
-          order.total_quantity + " item(s) · " +
-          new Date(order.created_at).toLocaleString();
-
-        const amount = document.createElement("p");
-        amount.innerHTML = "<strong>Total: ₱" +
-          peso(order.total_amount) + "</strong>";
-
-        const payment = document.createElement("p");
-        payment.className = "muted";
-        payment.textContent = "Payment: " + order.payment_status;
-
-        card.append(heading, details, amount, payment);
-
-        if (
-          order.preparation_status !== "served" &&
-          order.preparation_status !== "cancelled"
-        ) {
-          const actions = document.createElement("div");
-          actions.className = "actions";
-
-          ["preparing", "served"].forEach(nextStatus => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent =
-              nextStatus.charAt(0).toUpperCase() + nextStatus.slice(1);
-
-            button.addEventListener("click", () => {
-              updateStatus(order.id, nextStatus);
-            });
-
-            actions.appendChild(button);
-          });
-
-          const cancel = document.createElement("button");
-          cancel.type = "button";
-          cancel.textContent = "Cancel Order";
-          cancel.className = "danger";
-
-          cancel.addEventListener("click", () => {
-            const reason = prompt("Enter the reason for cancellation:");
-
-            if (reason && reason.trim()) {
-              updateStatus(order.id, "cancelled", reason.trim());
-            }
-          });
-
-          actions.appendChild(cancel);
-          card.appendChild(actions);
-        }
-
-        container.appendChild(card);
-      });
+      lastOrders = Array.isArray(data.orders) ? data.orders : [];
+      renderOrders(lastOrders);
 
     } catch (error) {
-      container.textContent = error.message;
+      document.getElementById("activeOrders").textContent = error.message;
+      document.getElementById("orders").textContent = error.message;
+
+    } finally {
+      isLoadingOrders = false;
+      refreshButton.disabled = false;
     }
   }
 
@@ -626,6 +871,13 @@
     .addEventListener("click", loadOrders);
 
   initialize();
+
+  // Automatically refresh the order list every 20 seconds.
+  setInterval(() => {
+    if (!document.hidden) {
+      loadOrders();
+    }
+  }, 20000);
 </script>
 
 </body>
