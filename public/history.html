@@ -1,0 +1,1006 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merchant | History</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      font-family: Arial, sans-serif;
+      color: #222;
+      background: #f5f6f8;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+    }
+
+    main {
+      max-width: 1150px;
+      margin: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .muted {
+      color: #6b7280;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .dashboard-button {
+      display: inline-block;
+      padding: 9px 13px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      color: #43564b;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .dashboard-button:hover {
+      background: #f5f7f4;
+    }
+
+    .panel {
+      padding: 22px;
+      margin-bottom: 20px;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      background: white;
+    }
+
+    .page-description {
+      margin: 7px 0 0;
+    }
+
+    /* TABS */
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tab-button {
+      padding: 12px 8px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: white;
+      color: #4b5563;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-button:hover {
+      background: #f9fafb;
+    }
+
+    .tab-button.active {
+      border-color: #333;
+      background: #242424;
+      color: white;
+    }
+
+    .tab-button:focus-visible {
+      outline: 2px solid #777;
+      outline-offset: 2px;
+    }
+
+    /* TOOLBAR */
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .toolbar input,
+    .toolbar select {
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      background: white;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .toolbar input {
+      flex: 1;
+      min-width: 190px;
+    }
+
+    .toolbar select {
+      min-width: 145px;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 7px;
+      background: #242424;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      border: 1px solid #e5e7eb;
+      background: white;
+      color: #333;
+    }
+
+    /* RECORDS */
+
+    .record-list {
+      display: grid;
+      gap: 11px;
+    }
+
+    .record {
+      padding: 15px;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      background: white;
+      min-width: 0;
+    }
+
+    .record-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .record-title {
+      font-size: 14px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .record-meta {
+      margin-top: 7px;
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .record-description {
+      margin-top: 10px;
+      color: #374151;
+      font-size: 13px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .record-amount {
+      margin-top: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 20px;
+      background: #f3f4f6;
+      color: #374151;
+      font-size: 11px;
+      text-transform: capitalize;
+      white-space: nowrap;
+    }
+
+    .status.served,
+    .status.completed,
+    .status.in {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.cancelled,
+    .status.voided,
+    .status.out {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .status.refund,
+    .status.spoilage {
+      background: #fff1db;
+      color: #9a5800;
+    }
+
+    .status.preparing {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .empty-state {
+      padding: 28px 16px;
+      border: 1px dashed #d1d5db;
+      border-radius: 9px;
+      color: #6b7280;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .message {
+      display: none;
+      padding: 12px;
+      margin-bottom: 15px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+
+    .message.error {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .message.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .section-info {
+      margin: 0 0 16px;
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .record-count {
+      color: #6b7280;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    footer {
+      padding: 18px 0;
+      color: #9ca3af;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media (max-width: 650px) {
+      body {
+        padding: 14px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .toolbar {
+        align-items: stretch;
+      }
+
+      .toolbar input,
+      .toolbar select,
+      .toolbar button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<main>
+
+  <header>
+    <a href="/index.html" class="dashboard-button">
+      ← Back to Dashboard
+    </a>
+
+    <div>
+      <h1>History</h1>
+      <p class="muted page-description">
+        Review previously recorded transactions and system activities.
+      </p>
+    </div>
+  </header>
+
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+
+  <section class="panel">
+
+    <nav class="tabs" aria-label="History categories">
+      <button class="tab-button active" data-tab="orders" type="button">
+        Order History
+      </button>
+
+      <button class="tab-button" data-tab="payments" type="button">
+        Payment History
+      </button>
+
+      <button class="tab-button" data-tab="inventory" type="button">
+        Inventory History
+      </button>
+
+      <button class="tab-button" data-tab="audit" type="button">
+        Audit Trail
+      </button>
+    </nav>
+
+    <div class="toolbar">
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="Search records..."
+        aria-label="Search history records"
+      >
+
+      <select id="filterSelect" aria-label="Filter history">
+        <option value="all">All records</option>
+      </select>
+
+      <button id="refreshButton" type="button">
+        Refresh History
+      </button>
+    </div>
+
+    <div class="record-count" id="recordCount">
+      Loading records...
+    </div>
+
+    <div style="height:14px"></div>
+
+    <div id="records" class="record-list">
+      <div class="empty-state">Loading history...</div>
+    </div>
+
+  </section>
+
+  <footer>
+    Merchant Sales and Inventory Management System
+  </footer>
+
+</main>
+
+<script>
+  const API = "/api";
+
+  const state = {
+    activeTab: "orders",
+    orders: [],
+    payments: [],
+    refunds: [],
+    inventory: [],
+    audit: [],
+    loading: false
+  };
+
+  const recordsContainer = document.getElementById("records");
+  const searchInput = document.getElementById("searchInput");
+  const filterSelect = document.getElementById("filterSelect");
+  const recordCount = document.getElementById("recordCount");
+  const refreshButton = document.getElementById("refreshButton");
+
+  async function api(url) {
+    const response = await fetch(API + url, {
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 401) {
+      window.location.href = "/index.html";
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to retrieve records.");
+    }
+
+    return data;
+  }
+
+  function showMessage(message, type = "error") {
+    const box = document.getElementById("message");
+    box.textContent = message;
+    box.className = "message " + type;
+  }
+
+  function clearMessage() {
+    const box = document.getElementById("message");
+    box.textContent = "";
+    box.className = "message";
+  }
+
+  function peso(value) {
+    return "₱" + Number(value || 0).toLocaleString("en-PH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function formatDate(value) {
+    if (!value) return "Date unavailable";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "Date unavailable";
+    }
+
+    return date.toLocaleString("en-PH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit"
+    });
+  }
+
+  function normalized(value) {
+    return String(value || "").toLowerCase().trim();
+  }
+
+  function makeElement(tag, className, text) {
+    const element = document.createElement(tag);
+
+    if (className) {
+      element.className = className;
+    }
+
+    if (text !== undefined && text !== null) {
+      element.textContent = String(text);
+    }
+
+    return element;
+  }
+
+  function makeRecord(title, status, meta, description, amount) {
+    const card = makeElement("article", "record");
+
+    const heading = makeElement("div", "record-heading");
+
+    const titleElement = makeElement("div", "record-title", title);
+    const statusElement = makeElement(
+      "span",
+      "status " + normalized(status),
+      status
+    );
+
+    heading.append(titleElement, statusElement);
+    card.appendChild(heading);
+
+    if (meta) {
+      card.appendChild(
+        makeElement("div", "record-meta", meta)
+      );
+    }
+
+    if (description) {
+      card.appendChild(
+        makeElement("div", "record-description", description)
+      );
+    }
+
+    if (amount !== undefined && amount !== null) {
+      card.appendChild(
+        makeElement("div", "record-amount", amount)
+      );
+    }
+
+    return card;
+  }
+
+  function setEmpty(message) {
+    recordsContainer.innerHTML = "";
+    recordsContainer.appendChild(
+      makeElement("div", "empty-state", message)
+    );
+    recordCount.textContent = "0 records";
+  }
+
+  function getTabRecords() {
+    if (state.activeTab === "orders") {
+      return state.orders
+        .filter(order => {
+          const status = normalized(order.preparation_status);
+          return status === "served" || status === "cancelled";
+        })
+        .map(order => ({
+          type: normalized(order.preparation_status),
+          search: [
+            order.order_number,
+            order.order_source,
+            order.order_type,
+            order.payment_status,
+            order.total_amount,
+            order.created_at
+          ].join(" ").toLowerCase(),
+          timestamp: new Date(order.created_at).getTime(),
+          data: order
+        }));
+    }
+
+    if (state.activeTab === "payments") {
+      const paymentRecords = state.payments.map(payment => ({
+        type: normalized(payment.payment_status),
+        search: [
+          payment.order_number,
+          payment.payment_method,
+          payment.card_last4,
+          payment.recorded_by_name,
+          payment.amount,
+          payment.payment_status,
+          payment.void_reason
+        ].join(" ").toLowerCase(),
+        timestamp: new Date(payment.paid_at).getTime(),
+        data: payment,
+        recordKind: "payment"
+      }));
+
+      const refundRecords = state.refunds.map(refund => ({
+        type: "refund",
+        search: [
+          refund.order_number,
+          refund.payment_id,
+          refund.reason,
+          refund.recorded_by_name,
+          refund.amount
+        ].join(" ").toLowerCase(),
+        timestamp: new Date(refund.refunded_at).getTime(),
+        data: refund,
+        recordKind: "refund"
+      }));
+
+      return [...paymentRecords, ...refundRecords]
+        .sort((a, b) => b.timestamp - a.timestamp);
+    }
+
+    if (state.activeTab === "inventory") {
+      return state.inventory.map(movement => ({
+        type: normalized(movement.movement_type),
+        search: [
+          movement.ingredient_name,
+          movement.movement_type,
+          movement.direction,
+          movement.reason,
+          movement.notes,
+          movement.recorded_by_name,
+          movement.quantity,
+          movement.reference_id
+        ].join(" ").toLowerCase(),
+        timestamp: new Date(movement.created_at).getTime(),
+        data: movement
+      }));
+    }
+
+    return state.audit.map(log => ({
+      type: normalized(log.action),
+      search: [
+        log.action,
+        log.description,
+        log.user_name,
+        log.created_at
+      ].join(" ").toLowerCase(),
+      timestamp: new Date(log.created_at).getTime(),
+      data: log
+    }));
+  }
+
+  function updateFilterOptions() {
+    const options = {
+      orders: [
+        ["all", "All records"],
+        ["served", "Served"],
+        ["cancelled", "Cancelled"]
+      ],
+      payments: [
+        ["all", "All records"],
+        ["completed", "Completed payments"],
+        ["voided", "Voided payments"],
+        ["refund", "Refunds"]
+      ],
+      inventory: [
+        ["all", "All movements"],
+        ["opening_stock", "Opening stock"],
+        ["purchase", "Purchases"],
+        ["sale_usage", "Sale usage"],
+        ["spoilage", "Spoilage"],
+        ["adjustment", "Adjustments"]
+      ],
+      audit: [
+        ["all", "All activities"]
+      ]
+    };
+
+    filterSelect.innerHTML = "";
+
+    options[state.activeTab].forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      filterSelect.appendChild(option);
+    });
+  }
+
+  function renderOrders(records) {
+    records.forEach(record => {
+      const order = record.data;
+
+      const sourceLabels = {
+        dine_in: "Dine-in",
+        takeout: "Takeout",
+        grab: "Grab"
+      };
+
+      const meta = [
+        "Source: " + (
+          sourceLabels[order.order_source] || order.order_source || "Unknown"
+        ),
+        "Type: " + (order.order_type || "Regular"),
+        "Created: " + formatDate(order.created_at),
+        "Payment: " + (order.payment_status || "Unknown")
+      ].join(" · ");
+
+      const description =
+        "Items: " + (order.item_count ?? 0) +
+        " · Total quantity: " + (order.total_quantity ?? 0) +
+        (order.order_notes ? "\nNotes: " + order.order_notes : "");
+
+      recordsContainer.appendChild(
+        makeRecord(
+          order.order_number || "Order #" + order.id,
+          order.preparation_status,
+          meta,
+          description,
+          peso(order.total_amount)
+        )
+      );
+    });
+  }
+
+  function renderPayments(records) {
+    records.forEach(record => {
+      const item = record.data;
+
+      if (record.recordKind === "refund") {
+        const meta = [
+          "Payment ID: " + item.payment_id,
+          "Refunded: " + formatDate(item.refunded_at),
+          "Recorded by: " + (item.recorded_by_name || "Unknown")
+        ].join(" · ");
+
+        recordsContainer.appendChild(
+          makeRecord(
+            "Refund · " + (item.order_number || "Payment #" + item.payment_id),
+            "Refund",
+            meta,
+            "Reason: " + (item.reason || "No reason provided"),
+            "-" + peso(item.amount)
+          )
+        );
+
+        return;
+      }
+
+      const methodLabels = {
+        cash: "Cash",
+        e_wallet: "E-wallet",
+        debit_card: "Debit Card",
+        credit_card: "Credit Card"
+      };
+
+      let method =
+        methodLabels[item.payment_method] || item.payment_method;
+
+      if (
+        item.card_last4 &&
+        ["debit_card", "credit_card"].includes(item.payment_method)
+      ) {
+        method += " •••• " + item.card_last4;
+      }
+
+      const meta = [
+        "Method: " + method,
+        "Date: " + formatDate(item.paid_at),
+        "Recorded by: " + (item.recorded_by_name || "Unknown")
+      ].join(" · ");
+
+      let description =
+        "Refunded so far: " + peso(item.refunded_total) +
+        " · Refundable balance: " + peso(item.refundable_balance);
+
+      if (item.void_reason) {
+        description += "\nVoid reason: " + item.void_reason;
+      }
+
+      if (item.voided_at) {
+        description += "\nVoided: " + formatDate(item.voided_at);
+      }
+
+      recordsContainer.appendChild(
+        makeRecord(
+          "Payment · " + (item.order_number || "Order #" + item.order_id),
+          item.payment_status,
+          meta,
+          description,
+          peso(item.amount)
+        )
+      );
+    });
+  }
+
+  function renderInventory(records) {
+    records.forEach(record => {
+      const item = record.data;
+
+      const direction = normalized(item.direction);
+      const quantityPrefix = direction === "out" ? "−" : "+";
+
+      const meta = [
+        "Direction: " + direction.toUpperCase(),
+        "Date: " + formatDate(item.created_at),
+        "Recorded by: " + (item.recorded_by_name || "Unknown"),
+        item.batch_id ? "Batch: " + item.batch_id : null
+      ].filter(Boolean).join(" · ");
+
+      let description = "";
+
+      if (item.reason) {
+        description += "Reason: " + item.reason;
+      }
+
+      if (item.notes) {
+        description += (description ? "\n" : "") + "Notes: " + item.notes;
+      }
+
+      if (item.reference_id) {
+        description +=
+          (description ? "\n" : "") +
+          "Reference: " + item.reference_type + " #" + item.reference_id;
+      }
+
+      recordsContainer.appendChild(
+        makeRecord(
+          item.ingredient_name || "Ingredient #" + item.ingredient_id,
+          item.movement_type,
+          meta,
+          description || "No additional notes.",
+          quantityPrefix + Number(item.quantity || 0) +
+            " " + (item.unit || "")
+        )
+      );
+    });
+  }
+
+  function renderAudit(records) {
+    records.forEach(record => {
+      const item = record.data;
+
+      const meta = [
+        "User: " + (item.user_name || "System / unavailable"),
+        "Date: " + formatDate(item.created_at),
+        "Action: " + (item.action || "Unknown")
+      ].join(" · ");
+
+      recordsContainer.appendChild(
+        makeRecord(
+          item.action || "System activity",
+          "Activity",
+          meta,
+          item.description || "No description available."
+        )
+      );
+    });
+  }
+
+  function render() {
+    const allRecords = getTabRecords();
+
+    const search = normalized(searchInput.value);
+    const filter = filterSelect.value;
+
+    const filtered = allRecords.filter(record => {
+      const matchesSearch =
+        !search || record.search.includes(search);
+
+      const matchesFilter =
+        filter === "all" || record.type === filter;
+
+      return matchesSearch && matchesFilter;
+    });
+
+    recordsContainer.innerHTML = "";
+
+    if (!filtered.length) {
+      setEmpty("No matching records found.");
+      return;
+    }
+
+    recordCount.textContent =
+      filtered.length + (filtered.length === 1 ? " record" : " records");
+
+    if (state.activeTab === "orders") {
+      renderOrders(filtered);
+    } else if (state.activeTab === "payments") {
+      renderPayments(filtered);
+    } else if (state.activeTab === "inventory") {
+      renderInventory(filtered);
+    } else {
+      renderAudit(filtered);
+    }
+  }
+
+  async function loadOrders() {
+    const data = await api("/orders");
+    state.orders = Array.isArray(data.orders) ? data.orders : [];
+  }
+
+  async function loadPayments() {
+    const data = await api("/payments");
+    state.payments = Array.isArray(data.payments) ? data.payments : [];
+
+    const refundedOrderIds = [
+      ...new Set(
+        state.payments
+          .filter(payment => Number(payment.refunded_total || 0) > 0)
+          .map(payment => String(payment.order_id))
+      )
+    ];
+
+    const details = await Promise.all(
+      refundedOrderIds.map(async orderId => {
+        try {
+          return await api("/payments/order/" + encodeURIComponent(orderId));
+        } catch (error) {
+          console.error("Unable to retrieve refund details:", error);
+          return null;
+        }
+      })
+    );
+
+    state.refunds = details
+      .filter(Boolean)
+      .flatMap(detail => {
+        const orderNumber = detail.order?.order_number || "";
+
+        return (detail.refunds || []).map(refund => ({
+          ...refund,
+          order_number: orderNumber
+        }));
+      });
+  }
+
+  async function loadInventory() {
+    const data = await api("/inventory/movements");
+    state.inventory = Array.isArray(data.movements)
+      ? data.movements
+      : [];
+  }
+
+  async function loadAudit() {
+    const data = await api("/audit");
+    state.audit = Array.isArray(data.auditLogs)
+      ? data.auditLogs
+      : [];
+  }
+
+  async function loadHistory() {
+    if (state.loading) return;
+
+    state.loading = true;
+    refreshButton.disabled = true;
+    refreshButton.textContent = "Loading...";
+    clearMessage();
+
+    recordsContainer.innerHTML = "";
+    recordsContainer.appendChild(
+      makeElement("div", "empty-state", "Loading records...")
+    );
+
+    try {
+      await api("/auth/me");
+
+      await Promise.all([
+        loadOrders(),
+        loadPayments(),
+        loadInventory(),
+        loadAudit()
+      ]);
+
+      render();
+
+    } catch (error) {
+      showMessage(error.message);
+      setEmpty("Unable to load history. Please try refreshing.");
+
+    } finally {
+      state.loading = false;
+      refreshButton.disabled = false;
+      refreshButton.textContent = "Refresh History";
+    }
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+
+    document.querySelectorAll(".tab-button").forEach(button => {
+      const active = button.dataset.tab === tab;
+
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+
+    searchInput.value = "";
+    updateFilterOptions();
+    render();
+  }
+
+  document.querySelectorAll(".tab-button").forEach(button => {
+    button.addEventListener("click", () => {
+      switchTab(button.dataset.tab);
+    });
+  });
+
+  searchInput.addEventListener("input", render);
+  filterSelect.addEventListener("change", render);
+  refreshButton.addEventListener("click", loadHistory);
+
+  async function initialize() {
+    updateFilterOptions();
+    await loadHistory();
+  }
+
+  initialize();
+</script>
+
+</body>
+</html>
