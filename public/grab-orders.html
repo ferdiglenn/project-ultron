@@ -163,16 +163,6 @@
       color: #1d4ed8;
     }
 
-    .status.served {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .status.cancelled {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
     .waiting-time {
       margin-top: 8px;
       color: #9a5800;
@@ -361,18 +351,6 @@
     </div>
   </section>
 
-  <section class="panel">
-    <h2>GrabFood Order History</h2>
-
-    <p class="section-description">
-      Served and cancelled Grab orders are kept here for reference.
-    </p>
-
-    <div id="orders">
-      Loading Grab order history...
-    </div>
-  </section>
-
 </main>
 
 <script>
@@ -522,10 +500,6 @@
     return getCreatedTime(a) - getCreatedTime(b);
   }
 
-  function sortNewestFirst(a, b) {
-    return getCreatedTime(b) - getCreatedTime(a);
-  }
-
   function formatWaitingTime(order) {
     const created = getCreatedTime(order);
 
@@ -559,15 +533,13 @@
     return value.charAt(0).toUpperCase() + value.slice(1);
   }
 
-  function createOrderCard(order, active = false) {
+  function createOrderCard(order) {
     const card = document.createElement("div");
     card.className = "order-card";
 
-    if (active) {
-      card.classList.add(
-        isPreparing(order) ? "preparing-order" : "active-order"
-      );
-    }
+    card.classList.add(
+      isPreparing(order) ? "preparing-order" : "active-order"
+    );
 
     const heading = document.createElement("div");
     heading.className = "order-heading";
@@ -599,73 +571,63 @@
     payment.className = "muted";
     payment.textContent = "Payment status: " + order.payment_status;
 
-    card.append(heading, reference, details, amount, payment);
+    const waiting = document.createElement("div");
+    waiting.className = "waiting-time";
+    waiting.textContent = formatWaitingTime(order);
 
-    if (active) {
-      const waiting = document.createElement("div");
-      waiting.className = "waiting-time";
-      waiting.textContent = formatWaitingTime(order);
-      card.appendChild(waiting);
+    card.append(heading, reference, details, amount, payment, waiting);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    if (isUnserved(order)) {
+      const prepare = document.createElement("button");
+      prepare.type = "button";
+      prepare.textContent = "Start Preparing";
+
+      prepare.addEventListener("click", () => {
+        updateStatus(order.id, "preparing");
+      });
+
+      actions.appendChild(prepare);
     }
 
-    if (
-      order.preparation_status !== "served" &&
-      order.preparation_status !== "cancelled"
-    ) {
-      const actions = document.createElement("div");
-      actions.className = "actions";
+    const serve = document.createElement("button");
+    serve.type = "button";
+    serve.textContent = "Mark Served";
 
-      if (isUnserved(order)) {
-        const prepare = document.createElement("button");
-        prepare.type = "button";
-        prepare.textContent = "Start Preparing";
+    serve.addEventListener("click", () => {
+      updateStatus(order.id, "served");
+    });
 
-        prepare.addEventListener("click", () => {
-          updateStatus(order.id, "preparing");
-        });
+    actions.appendChild(serve);
 
-        actions.appendChild(prepare);
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "danger";
+    cancel.textContent = "Cancel Order";
+
+    cancel.addEventListener("click", () => {
+      const reason = prompt(
+        "Enter the reason for cancelling this Grab order:"
+      );
+
+      if (reason && reason.trim()) {
+        updateStatus(order.id, "cancelled", reason.trim());
       }
+    });
 
-      const serve = document.createElement("button");
-      serve.type = "button";
-      serve.textContent = "Mark Served";
-
-      serve.addEventListener("click", () => {
-        updateStatus(order.id, "served");
-      });
-
-      actions.appendChild(serve);
-
-      const cancel = document.createElement("button");
-      cancel.type = "button";
-      cancel.className = "danger";
-      cancel.textContent = "Cancel Order";
-
-      cancel.addEventListener("click", () => {
-        const reason = prompt(
-          "Enter the reason for cancelling this Grab order:"
-        );
-
-        if (reason && reason.trim()) {
-          updateStatus(order.id, "cancelled", reason.trim());
-        }
-      });
-
-      actions.appendChild(cancel);
-      card.appendChild(actions);
-    }
+    actions.appendChild(cancel);
+    card.appendChild(actions);
 
     return card;
   }
 
   function renderOrders(orders) {
     const activeContainer = document.getElementById("activeOrders");
-    const historyContainer = document.getElementById("orders");
     const count = document.getElementById("activeCount");
 
     activeContainer.innerHTML = "";
-    historyContainer.innerHTML = "";
 
     const activeOrders = orders
       .filter(isActive)
@@ -680,10 +642,6 @@
         return sortOldestFirst(a, b);
       });
 
-    const historyOrders = orders
-      .filter(order => !isActive(order))
-      .sort(sortNewestFirst);
-
     count.textContent = activeOrders.length;
 
     if (!activeOrders.length) {
@@ -691,22 +649,12 @@
       empty.className = "empty-state";
       empty.textContent = "No unserved or preparing Grab orders right now.";
       activeContainer.appendChild(empty);
-    } else {
-      activeOrders.forEach(order => {
-        activeContainer.appendChild(createOrderCard(order, true));
-      });
+      return;
     }
 
-    if (!historyOrders.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty-state";
-      empty.textContent = "No served or cancelled Grab orders yet.";
-      historyContainer.appendChild(empty);
-    } else {
-      historyOrders.forEach(order => {
-        historyContainer.appendChild(createOrderCard(order, false));
-      });
-    }
+    activeOrders.forEach(order => {
+      activeContainer.appendChild(createOrderCard(order));
+    });
   }
 
   async function createOrder() {
@@ -762,7 +710,7 @@
 
       if (duplicate) {
         showMessage(
-          "This Grab order number is already recorded. Please check the order history.",
+          "This Grab order number is already recorded. Please check the History page.",
           "error"
         );
         return;
@@ -835,7 +783,6 @@
 
     } catch (error) {
       container.textContent = error.message;
-      document.getElementById("orders").textContent = error.message;
 
     } finally {
       isLoadingOrders = false;
@@ -896,7 +843,7 @@
 
   initialize();
 
-  // Automatically refresh every 20 seconds.
+  // Automatically refresh active Grab orders every 20 seconds.
   setInterval(() => {
     if (!document.hidden) {
       loadOrders();
