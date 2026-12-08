@@ -44,9 +44,7 @@
       white-space: nowrap;
     }
 
-    .dashboard-button:hover {
-      background: #f5f7f4;
-    }
+    .dashboard-button:hover { background: #f5f7f4; }
 
     section {
       background: white;
@@ -207,13 +205,9 @@
       border-top: 1px solid #e5e7eb;
     }
 
-    .refund-history-item:first-child {
-      border-top: 0;
-    }
+    .refund-history-item:first-child { border-top: 0; }
 
-    .refund-history-item strong {
-      color: #222;
-    }
+    .refund-history-item strong { color: #222; }
 
     .hidden { display: none !important; }
 
@@ -241,12 +235,6 @@
 
   <section>
     <h2>Record Payment</h2>
-
-    <div class="notice">
-      Prototype demonstration data. Recording a payment updates the
-      system's payment records; it does not independently process or
-      verify a real cash or e-wallet transaction.
-    </div>
 
     <form id="paymentForm">
       <div class="field">
@@ -474,7 +462,6 @@
     }
   }
 
-  // LOAD REFUND HISTORY FOR EACH PAYMENT'S ORDER
   async function loadRefundHistories(payments) {
     if (currentUser?.role !== "owner") {
       return {};
@@ -506,7 +493,6 @@
     return histories;
   }
 
-  // DISPLAY REFUND HISTORY UNDER THE CORRESPONDING PAYMENT
   function createRefundHistory(payment, refunds) {
     const detailRow = document.createElement("tr");
     const detailCell = document.createElement("td");
@@ -578,13 +564,7 @@
               "Recorded by: " +
               (refund.recorded_by_name || "Unknown");
 
-            item.append(
-              amount,
-              reason,
-              date,
-              recordedBy
-            );
-
+            item.append(amount, reason, date, recordedBy);
             historyBox.appendChild(item);
           });
         }
@@ -610,10 +590,7 @@
         return;
       }
 
-      // Fetch detailed refund records for owners.
-      const refundHistories = await loadRefundHistories(
-        data.payments
-      );
+      const refundHistories = await loadRefundHistories(data.payments);
 
       const table = document.createElement("table");
       const thead = document.createElement("thead");
@@ -717,7 +694,6 @@
         if (refunded > 0) {
           const refunds = refundHistories[String(payment.order_id)];
           const detailRow = createRefundHistory(payment, refunds);
-
           tbody.append(row, detailRow);
 
         } else if (payment.payment_status === "voided") {
@@ -883,9 +859,7 @@
       return;
     }
 
-    const reasonInput = prompt(
-      "Enter the reason for this refund:"
-    );
+    const reasonInput = prompt("Enter the reason for this refund:");
 
     if (reasonInput === null) return;
 
