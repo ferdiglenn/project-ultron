@@ -25,9 +25,40 @@ const paymentSchema = z.object({
     "Payment amount must be positive and have no more than two decimal places."
   ),
 
-  paymentMethod: z.enum(["cash", "e_wallet"]),
+  paymentMethod: z.enum([
+    "cash",
+    "e_wallet",
+    "debit_card",
+    "credit_card"
+  ]),
+
+  cardLast4: z.string()
+    .regex(/^\d{4}$/)
+    .optional()
+    .nullable(),
 
   idempotencyKey: z.string().trim().min(16).max(100)
+}).superRefine((data, ctx) => {
+  const isCard = [
+    "debit_card",
+    "credit_card"
+  ].includes(data.paymentMethod);
+
+  if (isCard && !data.cardLast4) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["cardLast4"],
+      message: "Card payments require the last four digits."
+    });
+  }
+
+  if (!isCard && data.cardLast4 != null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["cardLast4"],
+      message: "Card details are only accepted for card payments."
+    });
+  }
 });
 
 const voidSchema = z.object({
@@ -154,6 +185,7 @@ router.get("/", async (req, res, next) => {
          o.order_number,
          p.amount,
          p.payment_method,
+         p.card_last4,
          p.payment_status,
          p.paid_at,
          p.void_reason,
@@ -220,6 +252,7 @@ router.get("/order/:orderId", async (req, res, next) => {
          p.id,
          p.amount,
          p.payment_method,
+         p.card_last4,
          p.payment_status,
          p.paid_at,
          p.void_reason,
@@ -322,7 +355,8 @@ router.post("/", async (req, res, next) => {
       const sameRequest =
         String(payment.order_id) === data.orderId &&
         toCentavos(payment.amount) === amountCentavos &&
-        payment.payment_method === data.paymentMethod;
+        payment.payment_method === data.paymentMethod &&
+        (payment.card_last4 || null) === (data.cardLast4 || null);
 
       await client.query("COMMIT");
 
@@ -413,16 +447,18 @@ router.post("/", async (req, res, next) => {
          recorded_by,
          amount,
          payment_method,
+         card_last4,
          payment_status,
          idempotency_key
        )
-       VALUES ($1, $2, $3, $4, 'completed', $5)
+       VALUES ($1, $2, $3, $4, $5, 'completed', $6)
        RETURNING *`,
       [
         data.orderId,
         req.user.id,
         data.amount,
         data.paymentMethod,
+        data.cardLast4 || null,
         data.idempotencyKey
       ]
     );
@@ -434,11 +470,18 @@ router.post("/", async (req, res, next) => {
       data.orderId
     );
 
+    const methodDescription = {
+      cash: "Cash",
+      e_wallet: "E-wallet",
+      debit_card: `Debit Card ending in ${data.cardLast4}`,
+      credit_card: `Credit Card ending in ${data.cardLast4}`
+    }[data.paymentMethod];
+
     await audit(
       client,
       req.user.id,
       "PAYMENT_RECORDED",
-      `Recorded ${data.paymentMethod} payment of PHP ${data.amount} for order ${order.order_number}`
+      `Recorded ${methodDescription} payment of PHP ${data.amount} for order ${order.order_number}`
     );
 
     await client.query("COMMIT");
