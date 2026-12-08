@@ -18,7 +18,8 @@ const recipeSchema = z.object({
       quantity: z.union([
         z.number().finite().positive().max(999999999),
         z.string().trim().regex(/^\d+(\.\d{1,3})?$/)
-      ]).transform(Number).refine(v => v > 0 && v <= 999999999)
+      ]).transform(Number).refine(v => v > 0 && v <= 999999999),
+      quantityUnit: z.string().trim().min(1).max(30).optional()
     })
   ).min(1).max(100)
 }).refine(data => {
@@ -32,6 +33,66 @@ async function audit(client, userId, action, description) {
      VALUES ($1, $2, $3)`,
     [userId, action, description]
   );
+}
+
+// VALIDATE RECIPE UNITS AGAINST INVENTORY UNITS
+async function prepareRecipeLines(client, lines) {
+  const ids = lines.map(line => String(line.ingredientId));
+
+  const found = await client.query(
+    `SELECT id, name, unit
+     FROM ingredients
+     WHERE id = ANY($1::bigint[])`,
+    [ids]
+  );
+
+  if (found.rowCount !== ids.length) {
+    throw new Error("One or more ingredients do not exist.");
+  }
+
+  const ingredientMap = new Map(
+    found.rows.map(item => [String(item.id), item])
+  );
+
+  return lines.map(line => {
+    const ingredient = ingredientMap.get(String(line.ingredientId));
+
+    const isRice =
+      ingredient.name.trim().toLowerCase() === "rice";
+
+    const inventoryUnit = ingredient.unit.trim();
+    const quantityUnit = line.quantityUnit || inventoryUnit;
+
+    if (isRice) {
+      if (inventoryUnit.toLowerCase() !== "kg") {
+        throw new Error(
+          "The Rice inventory unit must remain kg to use cup measurements."
+        );
+      }
+
+      if (!["kg", "cup"].includes(quantityUnit.toLowerCase())) {
+        throw new Error(
+          "Rice recipes can only use kg or cup as their measurement unit."
+        );
+      }
+
+      return {
+        ...line,
+        quantityUnit: quantityUnit.toLowerCase()
+      };
+    }
+
+    if (quantityUnit !== inventoryUnit) {
+      throw new Error(
+        `${ingredient.name} must use its inventory unit (${inventoryUnit}).`
+      );
+    }
+
+    return {
+      ...line,
+      quantityUnit: inventoryUnit
+    };
+  });
 }
 
 // GET ALL RECIPES
@@ -48,7 +109,8 @@ router.get("/", async (req, res, next) => {
             json_build_object(
               'ingredientId', i.id,
               'ingredientName', i.name,
-              'unit', i.unit,
+              'unit', ri.quantity_unit,
+              'inventoryUnit', i.unit,
               'quantity', ri.quantity
             ) ORDER BY i.name
           ) FILTER (WHERE ri.id IS NOT NULL),
@@ -122,21 +184,10 @@ router.post(
         });
       }
 
-      const lines = validation.data.ingredients;
-      const ids = lines.map(x => String(x.ingredientId));
-
-      const found = await client.query(
-        "SELECT id FROM ingredients WHERE id = ANY($1::bigint[])",
-        [ids]
+      const lines = await prepareRecipeLines(
+        client,
+        validation.data.ingredients
       );
-
-      if (found.rowCount !== ids.length) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          success: false,
-          message: "One or more ingredients do not exist."
-        });
-      }
 
       const version = await client.query(
         `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
@@ -154,9 +205,14 @@ router.post(
       for (const line of lines) {
         await client.query(
           `INSERT INTO recipe_ingredients
-           (recipe_id, ingredient_id, quantity)
-           VALUES ($1, $2, $3)`,
-          [created.rows[0].id, line.ingredientId, line.quantity]
+           (recipe_id, ingredient_id, quantity, quantity_unit)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            created.rows[0].id,
+            line.ingredientId,
+            line.quantity,
+            line.quantityUnit
+          ]
         );
       }
 
@@ -177,6 +233,19 @@ router.post(
       });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
+
+      if (
+        error.message === "One or more ingredients do not exist." ||
+        error.message.startsWith("The Rice") ||
+        error.message.startsWith("Rice recipes") ||
+        error.message.includes("must use its inventory unit")
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: error.message
+        });
+      }
+
       next(error);
     } finally {
       client.release();
@@ -238,21 +307,10 @@ router.put(
         });
       }
 
-      const lines = validation.data.ingredients;
-      const ids = lines.map(x => String(x.ingredientId));
-
-      const found = await client.query(
-        "SELECT id FROM ingredients WHERE id = ANY($1::bigint[])",
-        [ids]
+      const lines = await prepareRecipeLines(
+        client,
+        validation.data.ingredients
       );
-
-      if (found.rowCount !== ids.length) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          success: false,
-          message: "One or more ingredients do not exist."
-        });
-      }
 
       await client.query(
         "UPDATE recipes SET is_active = FALSE WHERE id = $1",
@@ -275,9 +333,14 @@ router.put(
       for (const line of lines) {
         await client.query(
           `INSERT INTO recipe_ingredients
-           (recipe_id, ingredient_id, quantity)
-           VALUES ($1, $2, $3)`,
-          [created.rows[0].id, line.ingredientId, line.quantity]
+           (recipe_id, ingredient_id, quantity, quantity_unit)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            created.rows[0].id,
+            line.ingredientId,
+            line.quantity,
+            line.quantityUnit
+          ]
         );
       }
 
@@ -298,6 +361,19 @@ router.put(
       });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
+
+      if (
+        error.message === "One or more ingredients do not exist." ||
+        error.message.startsWith("The Rice") ||
+        error.message.startsWith("Rice recipes") ||
+        error.message.includes("must use its inventory unit")
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: error.message
+        });
+      }
+
       next(error);
     } finally {
       client.release();
@@ -326,7 +402,8 @@ router.get("/menu-items/:menuItemId/history", async (req, res, next) => {
              json_build_object(
                'ingredientId', i.id,
                'ingredientName', i.name,
-               'unit', i.unit,
+               'unit', ri.quantity_unit,
+               'inventoryUnit', i.unit,
                'quantity', ri.quantity
              ) ORDER BY i.name
            ) FILTER (WHERE ri.id IS NOT NULL),
