@@ -22,6 +22,7 @@ const spoilageRoutes = require("./spoilageRoutes");
 const orderRoutes = require("./orderRoutes");
 const paymentRoutes = require("./paymentRoutes");
 const reportRoutes = require("./reportRoutes");
+const auditRoutes = require("./auditRoutes");
 
 const app = express();
 
@@ -130,6 +131,9 @@ app.use("/api/payments", paymentRoutes);
 
 // SALES REPORTS
 app.use("/api/reports", reportRoutes);
+
+// AUDIT TRAIL
+app.use("/api/audit", auditRoutes);
 
 // 404 HANDLER
 app.use((req, res) => {
