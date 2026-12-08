@@ -9,6 +9,8 @@ const router = express.Router();
 
 router.use(requireAuth);
 
+const RICE_KG_PER_CUP = 0.200;
+
 function generateOrderNumber() {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -109,7 +111,9 @@ async function consumeOrderIngredients(client, order, userId) {
     const key = String(recipe.menu_item_id);
 
     if (recipeMap.has(key)) {
-      throw new Error("A menu item has multiple active recipes. Please correct its recipe first.");
+      throw new Error(
+        "A menu item has multiple active recipes. Please correct its recipe first."
+      );
     }
 
     recipeMap.set(key, recipe);
@@ -123,14 +127,15 @@ async function consumeOrderIngredients(client, order, userId) {
     }
   }
 
-  // CALCULATE TOTAL INGREDIENT REQUIREMENTS
-  const requirementsResult = await client.query(
+  // READ RECIPE LINES AND CONVERT RECIPE UNITS TO INVENTORY UNITS
+  const recipeLinesResult = await client.query(
     `SELECT
        ri.ingredient_id,
        i.name AS ingredient_name,
-       i.unit,
-       SUM(ri.quantity * oi.quantity)::numeric(12,3)
-         AS required_quantity
+       i.unit AS inventory_unit,
+       ri.quantity,
+       ri.quantity_unit,
+       oi.quantity AS order_quantity
      FROM order_items oi
      JOIN recipes r
        ON r.menu_item_id = oi.menu_item_id
@@ -140,15 +145,93 @@ async function consumeOrderIngredients(client, order, userId) {
      JOIN ingredients i
        ON i.id = ri.ingredient_id
      WHERE oi.order_id = $1
-     GROUP BY ri.ingredient_id, i.name, i.unit
      ORDER BY ri.ingredient_id`,
     [order.id]
   );
 
-  const requirements = requirementsResult.rows;
-
-  if (!requirements.length) {
+  if (!recipeLinesResult.rowCount) {
     throw new Error("No recipe ingredients were found for this order.");
+  }
+
+  // AGGREGATE REQUIREMENTS AFTER UNIT CONVERSION
+  const requirementMap = new Map();
+
+  for (const line of recipeLinesResult.rows) {
+    const ingredientId = String(line.ingredient_id);
+    const ingredientName = line.ingredient_name;
+    const ingredientUnit = String(line.inventory_unit).trim();
+    const recipeUnit = String(line.quantity_unit).trim();
+
+    const quantity = Number(line.quantity);
+    const orderQuantity = Number(line.order_quantity);
+
+    if (
+      !Number.isFinite(quantity) ||
+      !Number.isFinite(orderQuantity) ||
+      quantity <= 0 ||
+      orderQuantity <= 0
+    ) {
+      throw new Error(
+        `Invalid recipe measurement for ${ingredientName}.`
+      );
+    }
+
+    let quantityInInventoryUnit;
+
+    const isRice = ingredientName.trim().toLowerCase() === "rice";
+
+    if (isRice) {
+      if (ingredientUnit.toLowerCase() !== "kg") {
+        throw new Error(
+          "Rice inventory must use kg before cup-based recipes can be served."
+        );
+      }
+
+      if (recipeUnit.toLowerCase() === "cup") {
+        quantityInInventoryUnit = quantity * RICE_KG_PER_CUP;
+      } else if (recipeUnit.toLowerCase() === "kg") {
+        quantityInInventoryUnit = quantity;
+      } else {
+        throw new Error(
+          `Invalid recipe measurement for Rice. Use kg or cup.`
+        );
+      }
+    } else {
+      if (recipeUnit !== ingredientUnit) {
+        throw new Error(
+          `Invalid recipe measurement for ${ingredientName}. Its recipe unit must match its inventory unit (${ingredientUnit}).`
+        );
+      }
+
+      quantityInInventoryUnit = quantity;
+    }
+
+    const totalRequired = quantityInInventoryUnit * orderQuantity;
+
+    const existing = requirementMap.get(ingredientId);
+
+    if (existing) {
+      existing.requiredQuantity += totalRequired;
+    } else {
+      requirementMap.set(ingredientId, {
+        ingredient_id: line.ingredient_id,
+        ingredient_name: ingredientName,
+        unit: ingredientUnit,
+        requiredQuantity: totalRequired
+      });
+    }
+  }
+
+  const requirements = [...requirementMap.values()].map(item => ({
+    ...item,
+    required_quantity: Number(item.requiredQuantity.toFixed(3))
+  }));
+
+  if (requirements.some(item =>
+    !Number.isFinite(item.required_quantity) ||
+    item.required_quantity <= 0
+  )) {
+    throw new Error("Invalid calculated ingredient requirements.");
   }
 
   const ingredientIds = requirements.map(
@@ -290,7 +373,7 @@ async function consumeOrderIngredients(client, order, userId) {
       [requirement.ingredient_id]
     );
 
-    let remainingToConsume = Number(requirement.required_quantity);
+    let remainingToConsume = requirement.required_quantity;
 
     for (const batch of batchesResult.rows) {
       if (remainingToConsume <= 0) break;
@@ -758,7 +841,9 @@ router.patch("/:id/status", async (req, res, next) => {
         error.message.startsWith("No recipe") ||
         error.message.startsWith("Stock deduction") ||
         error.message.startsWith("Automatic spoilage") ||
-        error.message.startsWith("Inventory mismatch")
+        error.message.startsWith("Inventory mismatch") ||
+        error.message.startsWith("Invalid recipe measurement") ||
+        error.message.startsWith("Rice inventory")
       )
     ) {
       return res.status(409).json({
