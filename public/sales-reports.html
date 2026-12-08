@@ -49,17 +49,6 @@
 
     .dashboard-button:hover { background: #f5f7f4; }
 
-    .notice {
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-left: 4px solid #78716c;
-      padding: 13px 15px;
-      border-radius: 7px;
-      margin-bottom: 18px;
-      font-size: 13px;
-      color: #57534e;
-    }
-
     .panel {
       background: white;
       border: 1px solid #e5e7eb;
@@ -297,11 +286,6 @@
     </nav>
   </header>
 
-  <div class="notice">
-    Prototype demonstration: figures are based on sample transactions
-    and demonstration records, not verified Merchant business data.
-  </div>
-
   <div id="message" class="message" role="status"></div>
 
   <section class="panel">
@@ -364,7 +348,6 @@
     </section>
   </div>
 
-  <!-- SALES BY ORDER SOURCE -->
   <section class="panel">
     <h2>Sales by Order Source</h2>
     <p class="muted" style="margin-bottom:14px">
@@ -488,10 +471,6 @@
       </div>
     </div>
   </section>
-
-  <p class="muted" style="text-align:center;margin:25px 0">
-    Project Ultron · Merchant Sales and Inventory Management System
-  </p>
 
 </main>
 
@@ -634,7 +613,6 @@
       : `<tr><td colspan="4">No orders recorded for this period.</td></tr>`;
   }
 
-  // SALES BREAKDOWN BY ORDER SOURCE
   function renderSourceBreakdown(rows) {
     const labels = {
       dine_in: "Dine-in",
