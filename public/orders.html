@@ -360,17 +360,6 @@
     </div>
   </section>
 
-  <section class="panel">
-    <h2>Order History</h2>
-    <p class="section-description">
-      Served and cancelled orders are kept here for reference.
-    </p>
-
-    <div id="orders">
-      Loading order history...
-    </div>
-  </section>
-
 </main>
 
 <script>
@@ -379,7 +368,6 @@
   let isCreatingOrder = false;
   let isLoadingOrders = false;
   let updatingOrders = new Set();
-  let lastOrders = [];
 
   async function api(url, options = {}) {
     const response = await fetch(API + url, {
@@ -613,10 +601,6 @@
     return getCreatedTime(a) - getCreatedTime(b);
   }
 
-  function sortNewestFirst(a, b) {
-    return getCreatedTime(b) - getCreatedTime(a);
-  }
-
   function formatWaitingTime(order) {
     const created = getCreatedTime(order);
 
@@ -650,15 +634,13 @@
     return value.charAt(0).toUpperCase() + value.slice(1);
   }
 
-  function createOrderCard(order, active = false) {
+  function createOrderCard(order) {
     const card = document.createElement("div");
     card.className = "order-card";
 
-    if (active) {
-      card.classList.add(
-        isPreparing(order) ? "preparing-order" : "active-order"
-      );
-    }
+    card.classList.add(
+      isPreparing(order) ? "preparing-order" : "active-order"
+    );
 
     const heading = document.createElement("div");
     heading.className = "order-heading";
@@ -696,67 +678,57 @@
     payment.className = "muted";
     payment.textContent = "Payment: " + order.payment_status;
 
-    card.append(heading, details, amount, payment);
+    const waiting = document.createElement("div");
+    waiting.className = "waiting-time";
+    waiting.textContent = formatWaitingTime(order);
 
-    if (active) {
-      const waiting = document.createElement("div");
-      waiting.className = "waiting-time";
-      waiting.textContent = formatWaitingTime(order);
-      card.appendChild(waiting);
+    card.append(heading, details, amount, payment, waiting);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    if (isUnserved(order)) {
+      const prepare = document.createElement("button");
+      prepare.type = "button";
+      prepare.textContent = "Start Preparing";
+      prepare.addEventListener("click", () => {
+        updateStatus(order.id, "preparing");
+      });
+      actions.appendChild(prepare);
     }
 
-    if (
-      order.preparation_status !== "served" &&
-      order.preparation_status !== "cancelled"
-    ) {
-      const actions = document.createElement("div");
-      actions.className = "actions";
+    const serve = document.createElement("button");
+    serve.type = "button";
+    serve.textContent = "Mark as Served";
+    serve.addEventListener("click", () => {
+      updateStatus(order.id, "served");
+    });
+    actions.appendChild(serve);
 
-      if (isUnserved(order)) {
-        const prepare = document.createElement("button");
-        prepare.type = "button";
-        prepare.textContent = "Start Preparing";
-        prepare.addEventListener("click", () => {
-          updateStatus(order.id, "preparing");
-        });
-        actions.appendChild(prepare);
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel Order";
+    cancel.className = "danger";
+
+    cancel.addEventListener("click", () => {
+      const reason = prompt("Enter the reason for cancellation:");
+
+      if (reason && reason.trim()) {
+        updateStatus(order.id, "cancelled", reason.trim());
       }
+    });
 
-      const serve = document.createElement("button");
-      serve.type = "button";
-      serve.textContent = "Mark as Served";
-      serve.addEventListener("click", () => {
-        updateStatus(order.id, "served");
-      });
-      actions.appendChild(serve);
-
-      const cancel = document.createElement("button");
-      cancel.type = "button";
-      cancel.textContent = "Cancel Order";
-      cancel.className = "danger";
-
-      cancel.addEventListener("click", () => {
-        const reason = prompt("Enter the reason for cancellation:");
-
-        if (reason && reason.trim()) {
-          updateStatus(order.id, "cancelled", reason.trim());
-        }
-      });
-
-      actions.appendChild(cancel);
-      card.appendChild(actions);
-    }
+    actions.appendChild(cancel);
+    card.appendChild(actions);
 
     return card;
   }
 
   function renderOrders(orders) {
     const activeContainer = document.getElementById("activeOrders");
-    const historyContainer = document.getElementById("orders");
     const count = document.getElementById("activeCount");
 
     activeContainer.innerHTML = "";
-    historyContainer.innerHTML = "";
 
     const activeOrders = orders
       .filter(isActive)
@@ -771,10 +743,6 @@
         return sortOldestFirst(a, b);
       });
 
-    const historyOrders = orders
-      .filter(order => !isActive(order))
-      .sort(sortNewestFirst);
-
     count.textContent = activeOrders.length;
 
     if (!activeOrders.length) {
@@ -782,22 +750,12 @@
       empty.className = "empty-state";
       empty.textContent = "No unserved or preparing orders right now.";
       activeContainer.appendChild(empty);
-    } else {
-      activeOrders.forEach(order => {
-        activeContainer.appendChild(createOrderCard(order, true));
-      });
+      return;
     }
 
-    if (!historyOrders.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty-state";
-      empty.textContent = "No served or cancelled orders yet.";
-      historyContainer.appendChild(empty);
-    } else {
-      historyOrders.forEach(order => {
-        historyContainer.appendChild(createOrderCard(order, false));
-      });
-    }
+    activeOrders.forEach(order => {
+      activeContainer.appendChild(createOrderCard(order));
+    });
   }
 
   async function loadOrders() {
@@ -810,12 +768,11 @@
 
     try {
       const data = await api("/orders");
-      lastOrders = Array.isArray(data.orders) ? data.orders : [];
-      renderOrders(lastOrders);
+      const orders = Array.isArray(data.orders) ? data.orders : [];
+      renderOrders(orders);
 
     } catch (error) {
       document.getElementById("activeOrders").textContent = error.message;
-      document.getElementById("orders").textContent = error.message;
 
     } finally {
       isLoadingOrders = false;
@@ -872,7 +829,7 @@
 
   initialize();
 
-  // Automatically refresh the order list every 20 seconds.
+  // Automatically refresh active orders every 20 seconds.
   setInterval(() => {
     if (!document.hidden) {
       loadOrders();
