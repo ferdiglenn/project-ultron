@@ -87,13 +87,39 @@
 
     .ingredient-row {
       display: grid;
-      grid-template-columns: 2fr 1fr auto;
+      grid-template-columns: 2fr 1fr 1fr auto;
       gap: 10px;
       align-items: end;
       margin-top: 12px;
     }
 
     .ingredient-row button { margin: 0; }
+
+    .unit-display {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      background: #f5f6f7;
+      color: #555;
+      font-size: 14px;
+    }
+
+    .unit-wrap select {
+      width: 100%;
+    }
+
+    .rice-note {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 6px;
+      background: #f5f7f4;
+      color: #43564b;
+      font-size: 13px;
+      line-height: 1.5;
+    }
 
     .recipe {
       border-top: 1px solid #ddd;
@@ -116,9 +142,20 @@
     .error { color: #b42318; }
     .success { color: #18753c; }
 
-    @media (max-width: 600px) {
+    @media (max-width: 700px) {
       body { padding: 14px; }
-      .ingredient-row { grid-template-columns: 1fr; }
+
+      .ingredient-row {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .ingredient-select-wrap {
+        grid-column: 1 / -1;
+      }
+
+      .ingredient-row button {
+        grid-column: 1 / -1;
+      }
     }
   </style>
 </head>
@@ -144,6 +181,13 @@
     <select id="menuItem"></select>
 
     <div id="ingredientRows"></div>
+
+    <div class="rice-note">
+      <strong>Rice measurement:</strong>
+      You may enter rice quantities in kilograms (kg) or cups.
+      For this prototype, 1 cup of uncooked rice is equivalent to
+      0.20 kg (200 g). Inventory stock and deductions remain recorded in kg.
+    </div>
 
     <button type="button" class="secondary" id="addIngredient">
       + Add Ingredient
@@ -218,6 +262,7 @@ async function loadData() {
 
     menus = menuData.items || [];
     ingredients = ingredientData.ingredients || [];
+
     renderRecipes(recipeData.recipes || []);
   } catch (error) {
     showMessage(error.message, "error");
@@ -241,11 +286,58 @@ function flattenMenus() {
   return result;
 }
 
-function addIngredientRow(selectedId = "", quantity = "") {
+function findIngredient(id) {
+  return ingredients.find(
+    ingredient => String(ingredient.id) === String(id)
+  );
+}
+
+function isRiceIngredient(ingredient) {
+  return Boolean(
+    ingredient &&
+    String(ingredient.name).trim().toLowerCase() === "rice"
+  );
+}
+
+function updateRowUnit(row, preferredUnit = null) {
+  const ingredientSelect = row.querySelector(".ingredient-select");
+  const unitSelect = row.querySelector(".quantity-unit");
+  const unitDisplay = row.querySelector(".unit-display");
+
+  const ingredient = findIngredient(ingredientSelect.value);
+
+  if (!ingredient) {
+    unitSelect.hidden = true;
+    unitDisplay.hidden = false;
+    unitDisplay.textContent = "Select ingredient first";
+    return;
+  }
+
+  if (isRiceIngredient(ingredient)) {
+    unitDisplay.hidden = true;
+    unitSelect.hidden = false;
+
+    unitSelect.value =
+      preferredUnit === "cup" || preferredUnit === "kg"
+        ? preferredUnit
+        : "kg";
+  } else {
+    unitSelect.hidden = true;
+    unitDisplay.hidden = false;
+    unitDisplay.textContent = ingredient.unit;
+  }
+}
+
+function addIngredientRow(
+  selectedId = "",
+  quantity = "",
+  quantityUnit = null
+) {
   const row = document.createElement("div");
   row.className = "ingredient-row";
 
   const select = document.createElement("select");
+  select.className = "ingredient-select";
   select.innerHTML = '<option value="">Select ingredient</option>';
 
   for (const ingredient of ingredients) {
@@ -264,6 +356,25 @@ function addIngredientRow(selectedId = "", quantity = "") {
   input.placeholder = "Quantity";
   input.value = quantity;
 
+  const unitWrap = document.createElement("div");
+  unitWrap.className = "unit-wrap";
+
+  const unitLabel = document.createElement("label");
+  unitLabel.textContent = "Measurement Unit";
+
+  const unitSelect = document.createElement("select");
+  unitSelect.className = "quantity-unit";
+  unitSelect.innerHTML = `
+    <option value="kg">Kilograms (kg)</option>
+    <option value="cup">Cups</option>
+  `;
+
+  const unitDisplay = document.createElement("div");
+  unitDisplay.className = "unit-display";
+  unitDisplay.textContent = "Select ingredient first";
+
+  unitWrap.append(unitLabel, unitSelect, unitDisplay);
+
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "danger";
@@ -271,13 +382,28 @@ function addIngredientRow(selectedId = "", quantity = "") {
   remove.onclick = () => row.remove();
 
   const selectWrap = document.createElement("div");
-  selectWrap.appendChild(select);
+  selectWrap.className = "ingredient-select-wrap";
+
+  const ingredientLabel = document.createElement("label");
+  ingredientLabel.textContent = "Ingredient";
+
+  selectWrap.append(ingredientLabel, select);
 
   const inputWrap = document.createElement("div");
-  inputWrap.appendChild(input);
 
-  row.append(selectWrap, inputWrap, remove);
+  const quantityLabel = document.createElement("label");
+  quantityLabel.textContent = "Quantity";
+
+  inputWrap.append(quantityLabel, input);
+
+  select.addEventListener("change", () => {
+    updateRowUnit(row);
+  });
+
+  row.append(selectWrap, inputWrap, unitWrap, remove);
   ingredientRows.appendChild(row);
+
+  updateRowUnit(row, quantityUnit);
 }
 
 function openEditor(menuId, recipe = null) {
@@ -303,7 +429,11 @@ function openEditor(menuId, recipe = null) {
 
   if (recipe && recipe.ingredients.length) {
     for (const line of recipe.ingredients) {
-      addIngredientRow(line.ingredientId, line.quantity);
+      addIngredientRow(
+        line.ingredientId,
+        line.quantity,
+        line.unit
+      );
     }
   } else {
     addIngredientRow();
@@ -327,16 +457,38 @@ async function saveRecipe() {
   try {
     const rows = [...ingredientRows.querySelectorAll(".ingredient-row")];
 
-    const lines = rows.map(row => ({
-      ingredientId: row.querySelector("select").value,
-      quantity: row.querySelector("input").value
-    }));
+    const lines = rows.map(row => {
+      const ingredientId = row.querySelector(".ingredient-select").value;
+      const ingredient = findIngredient(ingredientId);
 
-    if (!lines.length || lines.some(x => !x.ingredientId || !x.quantity)) {
-      throw new Error("Complete every ingredient and quantity.");
+      if (!ingredient) {
+        return {
+          ingredientId,
+          quantity: "",
+          quantityUnit: ""
+        };
+      }
+
+      const quantityUnit = isRiceIngredient(ingredient)
+        ? row.querySelector(".quantity-unit").value
+        : ingredient.unit;
+
+      return {
+        ingredientId,
+        quantity: row.querySelector("input").value,
+        quantityUnit
+      };
+    });
+
+    if (
+      !lines.length ||
+      lines.some(x => !x.ingredientId || !x.quantity || !x.quantityUnit)
+    ) {
+      throw new Error("Complete every ingredient, quantity, and measurement unit.");
     }
 
     const ids = lines.map(x => x.ingredientId);
+
     if (new Set(ids).size !== ids.length) {
       throw new Error("Each ingredient can only be listed once.");
     }
