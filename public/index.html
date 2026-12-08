@@ -341,6 +341,187 @@ input:focus {
   white-space: nowrap;
 }
 
+/* DASHBOARD NOTIFICATIONS */
+
+.notifications {
+  margin: 0 0 36px;
+  padding: 21px;
+  border: 1px solid #414141;
+  border-radius: 10px;
+  background: rgba(25, 25, 25, .94);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, .12);
+}
+
+.notifications-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+.notifications-heading h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 15px;
+  letter-spacing: -.02em;
+}
+
+.notifications-updated {
+  color: #999999;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.notification-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.notification-tab {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 1px solid #414141;
+  border-radius: 7px;
+  background: #202020;
+  color: #bdbdbd;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+
+.notification-tab:hover {
+  background: #303030;
+  border-color: #666666;
+}
+
+.notification-tab.active {
+  background: #353535;
+  border-color: #888888;
+  color: #ffffff;
+}
+
+.notification-tab:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.notification-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
+  border: 1px solid #555555;
+  border-radius: 20px;
+  background: #3b3b3b;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-panel {
+  display: none;
+}
+
+.notification-panel.active {
+  display: block;
+}
+
+.notification-list {
+  display: grid;
+  gap: 8px;
+}
+
+.notification-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 14px;
+  border: 1px solid #414141;
+  border-radius: 7px;
+  background: rgba(39, 39, 39, .9);
+}
+
+.notification-item-main {
+  min-width: 0;
+}
+
+.notification-item-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.notification-item-detail {
+  margin: 5px 0 0;
+  color: #b0b0b0;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notification-item-meta {
+  flex-shrink: 0;
+  color: #bdbdbd;
+  font-size: 10px;
+  text-align: right;
+}
+
+.notification-empty,
+.notification-loading,
+.notification-error {
+  padding: 22px 14px;
+  border: 1px dashed #484848;
+  border-radius: 7px;
+  color: #b8b8b8;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.notification-error {
+  color: #e2a29b;
+  border-color: #76504b;
+}
+
+.notification-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.notification-refresh-note {
+  color: #888888;
+  font-size: 10px;
+}
+
+.notification-view-all {
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.notification-view-all:hover {
+  text-decoration: underline;
+}
+
 /* MODULE SECTIONS */
 
 .section { margin-top: 32px; }
@@ -448,6 +629,15 @@ footer {
 
 @media (max-width: 760px) {
   .grid { grid-template-columns: repeat(2, 1fr); }
+
+  .notification-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .notification-tab {
+    justify-content: space-between;
+    padding: 12px 14px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -491,6 +681,31 @@ footer {
   .module { min-height: 122px; }
 
   .demo-note { white-space: normal; }
+
+  .notifications {
+    padding: 15px;
+  }
+
+  .notifications-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .notification-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .notification-item-meta {
+    text-align: left;
+  }
+
+  .notification-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -661,6 +876,129 @@ footer {
       </div>
     </section>
 
+
+    <!-- DASHBOARD NOTIFICATIONS -->
+
+    <section class="notifications" id="dashboardNotifications">
+
+      <div class="notifications-heading">
+        <h2>Dashboard Notifications</h2>
+        <span class="notifications-updated" id="notificationsUpdated">
+          Loading notifications...
+        </span>
+      </div>
+
+      <div class="notification-tabs" role="tablist" aria-label="Dashboard notifications">
+
+        <button
+          class="notification-tab active"
+          type="button"
+          role="tab"
+          id="tabOrders"
+          aria-selected="true"
+          aria-controls="panelOrders"
+          data-notification-tab="orders"
+        >
+          <span>Active Orders</span>
+          <span class="notification-count" id="countOrders">—</span>
+        </button>
+
+        <button
+          class="notification-tab"
+          type="button"
+          role="tab"
+          id="tabSpoilage"
+          aria-selected="false"
+          aria-controls="panelSpoilage"
+          data-notification-tab="spoilage"
+        >
+          <span>Spoilage</span>
+          <span class="notification-count" id="countSpoilage">—</span>
+        </button>
+
+        <button
+          class="notification-tab"
+          type="button"
+          role="tab"
+          id="tabInventory"
+          aria-selected="false"
+          aria-controls="panelInventory"
+          data-notification-tab="inventory"
+        >
+          <span>Inventory Status</span>
+          <span class="notification-count" id="countInventory">—</span>
+        </button>
+
+      </div>
+
+
+      <!-- ACTIVE ORDERS PANEL -->
+
+      <div
+        class="notification-panel active"
+        id="panelOrders"
+        role="tabpanel"
+        aria-labelledby="tabOrders"
+      >
+        <div id="ordersNotificationContent" class="notification-loading">
+          Loading active orders...
+        </div>
+
+        <div class="notification-footer">
+          <span class="notification-refresh-note">Pending and preparing orders</span>
+          <a class="notification-view-all" href="/orders.html">
+            View Order Management →
+          </a>
+        </div>
+      </div>
+
+
+      <!-- SPOILAGE PANEL -->
+
+      <div
+        class="notification-panel"
+        id="panelSpoilage"
+        role="tabpanel"
+        aria-labelledby="tabSpoilage"
+      >
+        <div id="spoilageNotificationContent" class="notification-loading">
+          Loading spoilage information...
+        </div>
+
+        <div class="notification-footer">
+          <span class="notification-refresh-note">Expired and expiring within 7 days</span>
+          <a class="notification-view-all" href="/inventory.html">
+            View Inventory Management →
+          </a>
+        </div>
+      </div>
+
+
+      <!-- INVENTORY STATUS PANEL -->
+
+      <div
+        class="notification-panel"
+        id="panelInventory"
+        role="tabpanel"
+        aria-labelledby="tabInventory"
+      >
+        <div id="inventoryNotificationContent" class="notification-loading">
+          Loading inventory status...
+        </div>
+
+        <div class="notification-footer">
+          <span class="notification-refresh-note">At or below minimum stock</span>
+          <a class="notification-view-all" href="/ingredients.html">
+            View Ingredient Management →
+          </a>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- DAILY OPERATIONS -->
+
     <section class="section">
       <div class="section-heading">
         <h2>Daily Operations</h2>
@@ -692,6 +1030,9 @@ footer {
 
       </div>
     </section>
+
+
+    <!-- MENU AND INVENTORY -->
 
     <section class="section">
       <div class="section-heading">
@@ -731,6 +1072,9 @@ footer {
 
       </div>
     </section>
+
+
+    <!-- REPORTS AND ADMINISTRATION -->
 
     <section class="section">
       <div class="section-heading">
@@ -798,6 +1142,16 @@ const forgotMessage = document.getElementById("forgotMessage");
 const passwordInput = document.getElementById("password");
 const togglePassword = document.getElementById("togglePassword");
 const eyeIcon = document.getElementById("eyeIcon");
+
+
+// DASHBOARD NOTIFICATION STATE
+
+const NOTIFICATION_REFRESH_INTERVAL = 20000;
+const EXPIRATION_WARNING_DAYS = 7;
+const NOTIFICATION_DISPLAY_LIMIT = 5;
+
+let notificationRefreshTimer = null;
+let notificationRefreshInProgress = false;
 
 
 async function request(url, options = {}) {
@@ -885,6 +1239,632 @@ function showForgotPanel() {
 }
 
 
+// SAFE HTML OUTPUT
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => {
+    const replacements = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    };
+
+    return replacements[character];
+  });
+}
+
+
+// READ ARRAYS FROM API RESPONSES
+
+function extractRows(data, possibleKeys) {
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (!data || typeof data !== "object") {
+    throw new Error("Unexpected response from the server.");
+  }
+
+  for (const key of possibleKeys) {
+    if (Array.isArray(data[key])) {
+      return data[key];
+    }
+  }
+
+  if (data.data && Array.isArray(data.data)) {
+    return data.data;
+  }
+
+  if (data.data && typeof data.data === "object") {
+    for (const key of possibleKeys) {
+      if (Array.isArray(data.data[key])) {
+        return data.data[key];
+      }
+    }
+  }
+
+  throw new Error("The server returned an unexpected data format.");
+}
+
+
+// NUMBER FORMATTING
+
+function numericValue(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function formatQuantity(value) {
+  return numericValue(value).toLocaleString("en-PH", {
+    maximumFractionDigits: 3
+  });
+}
+
+
+// WAITING TIME
+
+function formatWaitingTime(createdAt) {
+  if (!createdAt) return "Waiting time unavailable";
+
+  const created = new Date(createdAt);
+
+  if (Number.isNaN(created.getTime())) {
+    return "Waiting time unavailable";
+  }
+
+  const elapsedMinutes = Math.max(
+    0,
+    Math.floor((Date.now() - created.getTime()) / 60000)
+  );
+
+  if (elapsedMinutes < 1) {
+    return "Just now";
+  }
+
+  if (elapsedMinutes < 60) {
+    return `${elapsedMinutes} min waiting`;
+  }
+
+  const hours = Math.floor(elapsedMinutes / 60);
+  const minutes = elapsedMinutes % 60;
+
+  if (hours < 24) {
+    return minutes > 0
+      ? `${hours}h ${minutes}m waiting`
+      : `${hours}h waiting`;
+  }
+
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+
+  return remainingHours > 0
+    ? `${days}d ${remainingHours}h waiting`
+    : `${days}d waiting`;
+}
+
+
+// DATE HELPERS
+
+function parseDateOnly(value) {
+  if (!value) return null;
+
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+
+  if (!match) {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  return new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3])
+  );
+}
+
+function startOfToday() {
+  const today = new Date();
+  return new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+}
+
+function daysUntilExpiration(expirationDate) {
+  const expiration = parseDateOnly(expirationDate);
+
+  if (!expiration) return null;
+
+  const today = startOfToday();
+
+  return Math.round(
+    (expiration.getTime() - today.getTime()) / 86400000
+  );
+}
+
+function formatDate(value) {
+  if (!value) return "Date unavailable";
+
+  const date = parseDateOnly(value);
+
+  if (!date) return "Date unavailable";
+
+  return date.toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "short",
+    day: "numeric"
+  });
+}
+
+
+// EMPTY, LOADING, AND ERROR STATES
+
+function showNotificationLoading(elementId, message) {
+  document.getElementById(elementId).innerHTML =
+    `<div class="notification-loading">${escapeHTML(message)}</div>`;
+}
+
+function showNotificationError(elementId, message) {
+  document.getElementById(elementId).innerHTML =
+    `<div class="notification-error">${escapeHTML(message)}</div>`;
+}
+
+function showNotificationEmpty(elementId, message) {
+  document.getElementById(elementId).innerHTML =
+    `<div class="notification-empty">${escapeHTML(message)}</div>`;
+}
+
+
+// UPDATE TAB COUNTS
+
+function updateNotificationCount(elementId, count) {
+  document.getElementById(elementId).textContent =
+    Number(count).toLocaleString("en-PH");
+}
+
+
+// ACTIVE ORDERS
+
+function renderActiveOrders(orders) {
+  const activeOrders = orders
+    .filter(order => {
+      const status = String(
+        order.preparation_status || ""
+      ).toLowerCase();
+
+      return status === "pending" || status === "preparing";
+    })
+    .sort((a, b) => {
+      const statusA = String(a.preparation_status || "").toLowerCase();
+      const statusB = String(b.preparation_status || "").toLowerCase();
+
+      const rankA = statusA === "pending" ? 0 : 1;
+      const rankB = statusB === "pending" ? 0 : 1;
+
+      if (rankA !== rankB) {
+        return rankA - rankB;
+      }
+
+      return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+    });
+
+  updateNotificationCount("countOrders", activeOrders.length);
+
+  const container = document.getElementById(
+    "ordersNotificationContent"
+  );
+
+  if (activeOrders.length === 0) {
+    showNotificationEmpty(
+      "ordersNotificationContent",
+      "No active orders. Everything is up to date."
+    );
+    return;
+  }
+
+  const visibleOrders = activeOrders.slice(
+    0,
+    NOTIFICATION_DISPLAY_LIMIT
+  );
+
+  container.innerHTML = `
+    <div class="notification-list">
+      ${visibleOrders.map(order => {
+        const orderNumber = order.order_number || `Order #${order.id}`;
+        const status = String(
+          order.preparation_status || "pending"
+        ).toLowerCase();
+
+        const source = String(
+          order.order_source || order.order_type || "Order"
+        ).replace(/_/g, " ");
+
+        return `
+          <div class="notification-item">
+            <div class="notification-item-main">
+              <p class="notification-item-title">
+                ${escapeHTML(orderNumber)}
+              </p>
+              <p class="notification-item-detail">
+                ${escapeHTML(source)} ·
+                ${escapeHTML(status.charAt(0).toUpperCase() + status.slice(1))}
+              </p>
+            </div>
+
+            <div class="notification-item-meta">
+              ${escapeHTML(formatWaitingTime(order.created_at))}
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+
+// SPOILAGE AND EXPIRATION
+
+function renderSpoilage(batches) {
+  const relevantBatches = batches
+    .filter(batch => {
+      const remaining = numericValue(batch.remaining_quantity);
+
+      if (remaining <= 0) return false;
+
+      const daysLeft = daysUntilExpiration(batch.expiration_date);
+      const expired = batch.is_expired === true ||
+        (daysLeft !== null && daysLeft < 0);
+
+      const expiringSoon = daysLeft !== null &&
+        daysLeft >= 0 &&
+        daysLeft <= EXPIRATION_WARNING_DAYS;
+
+      return expired || expiringSoon;
+    })
+    .map(batch => {
+      const daysLeft = daysUntilExpiration(batch.expiration_date);
+
+      const expired = batch.is_expired === true ||
+        (daysLeft !== null && daysLeft < 0);
+
+      return {
+        ...batch,
+        daysLeft,
+        expired
+      };
+    })
+    .sort((a, b) => {
+      if (a.expired !== b.expired) {
+        return a.expired ? -1 : 1;
+      }
+
+      if (a.daysLeft === null) return 1;
+      if (b.daysLeft === null) return -1;
+
+      return a.daysLeft - b.daysLeft;
+    });
+
+  updateNotificationCount("countSpoilage", relevantBatches.length);
+
+  const container = document.getElementById(
+    "spoilageNotificationContent"
+  );
+
+  if (relevantBatches.length === 0) {
+    showNotificationEmpty(
+      "spoilageNotificationContent",
+      "No spoilage alerts. No expired or soon-to-expire batches with remaining stock were found."
+    );
+    return;
+  }
+
+  const visibleBatches = relevantBatches.slice(
+    0,
+    NOTIFICATION_DISPLAY_LIMIT
+  );
+
+  container.innerHTML = `
+    <div class="notification-list">
+      ${visibleBatches.map(batch => {
+        const ingredient = batch.ingredient_name || "Unknown ingredient";
+        const unit = batch.unit || "";
+        const remaining = formatQuantity(batch.remaining_quantity);
+
+        let expirationLabel;
+
+        if (batch.expired) {
+          expirationLabel = "Expired";
+        } else if (batch.daysLeft === 0) {
+          expirationLabel = "Expires today";
+        } else if (batch.daysLeft === 1) {
+          expirationLabel = "Expires tomorrow";
+        } else {
+          expirationLabel = `Expires in ${batch.daysLeft} days`;
+        }
+
+        return `
+          <div class="notification-item">
+            <div class="notification-item-main">
+              <p class="notification-item-title">
+                ${escapeHTML(ingredient)}
+              </p>
+              <p class="notification-item-detail">
+                ${escapeHTML(expirationLabel)} ·
+                ${escapeHTML(formatDate(batch.expiration_date))}
+              </p>
+            </div>
+
+            <div class="notification-item-meta">
+              ${escapeHTML(remaining)} ${escapeHTML(unit)} remaining
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+
+// INVENTORY STATUS
+
+function renderInventoryStatus(ingredients) {
+  const lowStock = ingredients
+    .filter(ingredient => {
+      const currentStock = numericValue(ingredient.current_stock);
+      const minimumStock = Number(ingredient.minimum_stock);
+
+      const atOrBelowMinimum =
+        Number.isFinite(minimumStock) &&
+        currentStock <= minimumStock;
+
+      return ingredient.needs_restock === true || atOrBelowMinimum;
+    })
+    .sort((a, b) => {
+      const currentA = numericValue(a.current_stock);
+      const minimumA = numericValue(a.minimum_stock);
+
+      const currentB = numericValue(b.current_stock);
+      const minimumB = numericValue(b.minimum_stock);
+
+      const shortageA = minimumA - currentA;
+      const shortageB = minimumB - currentB;
+
+      return shortageB - shortageA;
+    });
+
+  updateNotificationCount("countInventory", lowStock.length);
+
+  const container = document.getElementById(
+    "inventoryNotificationContent"
+  );
+
+  if (lowStock.length === 0) {
+    showNotificationEmpty(
+      "inventoryNotificationContent",
+      "No low-stock alerts. All ingredients are above their minimum stock levels."
+    );
+    return;
+  }
+
+  const visibleIngredients = lowStock.slice(
+    0,
+    NOTIFICATION_DISPLAY_LIMIT
+  );
+
+  container.innerHTML = `
+    <div class="notification-list">
+      ${visibleIngredients.map(ingredient => {
+        const name = ingredient.name || "Unknown ingredient";
+        const unit = ingredient.unit || "";
+
+        return `
+          <div class="notification-item">
+            <div class="notification-item-main">
+              <p class="notification-item-title">
+                ${escapeHTML(name)}
+              </p>
+              <p class="notification-item-detail">
+                Minimum stock: ${escapeHTML(formatQuantity(ingredient.minimum_stock))}
+                ${escapeHTML(unit)}
+              </p>
+            </div>
+
+            <div class="notification-item-meta">
+              ${escapeHTML(formatQuantity(ingredient.current_stock))}
+              ${escapeHTML(unit)} available
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+
+// LOAD DASHBOARD NOTIFICATIONS
+
+async function refreshDashboardNotifications() {
+  if (notificationRefreshInProgress) return;
+
+  if (dashboardView.classList.contains("hidden")) return;
+
+  if (document.visibilityState !== "visible") return;
+
+  notificationRefreshInProgress = true;
+
+  const updatedLabel = document.getElementById(
+    "notificationsUpdated"
+  );
+
+  try {
+    const results = await Promise.allSettled([
+      request("/api/orders"),
+      request("/api/inventory/batches"),
+      request("/api/inventory")
+    ]);
+
+    // ACTIVE ORDERS
+
+    if (results[0].status === "fulfilled") {
+      try {
+        const orders = extractRows(
+          results[0].value,
+          ["orders", "items", "results"]
+        );
+
+        renderActiveOrders(orders);
+
+      } catch (error) {
+        updateNotificationCount("countOrders", "—");
+        showNotificationError(
+          "ordersNotificationContent",
+          error.message
+        );
+      }
+    } else {
+      updateNotificationCount("countOrders", "—");
+      showNotificationError(
+        "ordersNotificationContent",
+        results[0].reason.message || "Unable to load active orders."
+      );
+    }
+
+
+    // SPOILAGE
+
+    if (results[1].status === "fulfilled") {
+      try {
+        const batches = extractRows(
+          results[1].value,
+          ["batches", "items", "results"]
+        );
+
+        renderSpoilage(batches);
+
+      } catch (error) {
+        updateNotificationCount("countSpoilage", "—");
+        showNotificationError(
+          "spoilageNotificationContent",
+          error.message
+        );
+      }
+    } else {
+      updateNotificationCount("countSpoilage", "—");
+      showNotificationError(
+        "spoilageNotificationContent",
+        results[1].reason.message || "Unable to load spoilage information."
+      );
+    }
+
+
+    // INVENTORY STATUS
+
+    if (results[2].status === "fulfilled") {
+      try {
+        const ingredients = extractRows(
+          results[2].value,
+          ["inventory", "ingredients", "items", "results"]
+        );
+
+        renderInventoryStatus(ingredients);
+
+      } catch (error) {
+        updateNotificationCount("countInventory", "—");
+        showNotificationError(
+          "inventoryNotificationContent",
+          error.message
+        );
+      }
+    } else {
+      updateNotificationCount("countInventory", "—");
+      showNotificationError(
+        "inventoryNotificationContent",
+        results[2].reason.message || "Unable to load inventory status."
+      );
+    }
+
+    const now = new Date();
+
+    updatedLabel.textContent =
+      "Last updated " + now.toLocaleTimeString("en-PH", {
+        hour: "numeric",
+        minute: "2-digit"
+      });
+
+  } catch (error) {
+    updatedLabel.textContent = "Unable to refresh notifications.";
+
+  } finally {
+    notificationRefreshInProgress = false;
+  }
+}
+
+
+// START AND STOP AUTOMATIC REFRESH
+
+function startDashboardNotificationRefresh() {
+  stopDashboardNotificationRefresh();
+
+  showNotificationLoading(
+    "ordersNotificationContent",
+    "Loading active orders..."
+  );
+
+  showNotificationLoading(
+    "spoilageNotificationContent",
+    "Loading spoilage information..."
+  );
+
+  showNotificationLoading(
+    "inventoryNotificationContent",
+    "Loading inventory status..."
+  );
+
+  document.getElementById("countOrders").textContent = "—";
+  document.getElementById("countSpoilage").textContent = "—";
+  document.getElementById("countInventory").textContent = "—";
+
+  refreshDashboardNotifications();
+
+  notificationRefreshTimer = setInterval(() => {
+    refreshDashboardNotifications();
+  }, NOTIFICATION_REFRESH_INTERVAL);
+}
+
+function stopDashboardNotificationRefresh() {
+  if (notificationRefreshTimer !== null) {
+    clearInterval(notificationRefreshTimer);
+    notificationRefreshTimer = null;
+  }
+}
+
+
+// NOTIFICATION TAB SWITCHING
+
+document.querySelectorAll("[data-notification-tab]").forEach(button => {
+  button.addEventListener("click", () => {
+    const selectedTab = button.dataset.notificationTab;
+
+    document.querySelectorAll("[data-notification-tab]").forEach(tab => {
+      const isActive = tab.dataset.notificationTab === selectedTab;
+
+      tab.classList.toggle("active", isActive);
+      tab.setAttribute("aria-selected", String(isActive));
+    });
+
+    document.querySelectorAll(".notification-panel").forEach(panel => {
+      panel.classList.toggle(
+        "active",
+        panel.id === `panel${selectedTab.charAt(0).toUpperCase()}${selectedTab.slice(1)}`
+      );
+    });
+  });
+});
+
+
 // SHOW DASHBOARD
 
 function showDashboard(user) {
@@ -900,6 +1880,8 @@ function showDashboard(user) {
   document.querySelectorAll(".owner-only").forEach(element => {
     element.classList.toggle("hidden", user.role !== "owner");
   });
+
+  startDashboardNotificationRefresh();
 }
 
 
@@ -998,6 +1980,8 @@ document.getElementById("logoutButton").addEventListener("click", async () => {
       body: JSON.stringify({})
     });
 
+    stopDashboardNotificationRefresh();
+
     dashboardView.classList.add("hidden");
     loginView.classList.remove("hidden");
 
@@ -1026,6 +2010,8 @@ async function initialize() {
     }
 
   } catch (_) {
+    stopDashboardNotificationRefresh();
+
     loginView.classList.remove("hidden");
     dashboardView.classList.add("hidden");
   }
