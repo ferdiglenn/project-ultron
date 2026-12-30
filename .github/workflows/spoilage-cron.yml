@@ -14,10 +14,68 @@ jobs:
       - name: Process expired ingredient batches
         env:
           SPOILAGE_CRON_SECRET: ${{ secrets.SPOILAGE_CRON_SECRET }}
+        shell: bash
         run: |
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "x-cron-secret: ${SPOILAGE_CRON_SECRET}" \
-            --header "Content-Type: application/json" \
-            --data '{}' \
-            https://project-ultron-api.onrender.com/api/spoilage/cron
+          set -u
+
+          if [ -z "${SPOILAGE_CRON_SECRET}" ]; then
+            echo "::error::SPOILAGE_CRON_SECRET is not configured."
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+
+          for attempt in 1 2 3 4 5; do
+            echo "Processing attempt $attempt of 5"
+            : > "$response_file"
+
+            status="$(curl \
+              --connect-timeout 20 \
+              --max-time 180 \
+              --silent \
+              --show-error \
+              --output "$response_file" \
+              --write-out "%{http_code}" \
+              --request POST \
+              --header "x-cron-secret: ${SPOILAGE_CRON_SECRET}" \
+              --header "Content-Type: application/json" \
+              --data '{}' \
+              https://project-ultron-api.onrender.com/api/spoilage/cron)" || status="000"
+
+            echo "HTTP status: $status"
+
+            if [ -s "$response_file" ]; then
+              cat "$response_file"
+              echo
+            fi
+
+            case "$status" in
+              2??)
+                echo "Spoilage processing completed successfully."
+                exit 0
+                ;;
+
+              429|500|502|503|504|000)
+                if [ "$attempt" -lt 5 ]; then
+                  delay=$((15 * (2 ** (attempt - 1))))
+                  echo "Temporary failure. Retrying in ${delay} seconds..."
+                  sleep "$delay"
+                fi
+                ;;
+
+              401|403)
+                echo "::error::Authentication failed. Check the cron secret."
+                exit 1
+                ;;
+
+              *)
+                echo "::error::Non-retryable HTTP status: $status"
+                exit 1
+                ;;
+            esac
+          done
+
+          echo "::error::Processing failed after 5 attempts."
+          exit 1
+
